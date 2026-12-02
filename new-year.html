@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>New Year</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#080d18;
+  color:#eaf2ff;
+  font-family:Arial,sans-serif;
+}
+header{
+  text-align:center;
+  padding:35px 15px 20px;
+}
+h1{font-size:42px;margin:0;color:#d9eaff}
+.subtitle{color:#91a7c7}
+nav{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  padding:15px;
+}
+button{
+  cursor:pointer;
+  border:1px solid #334969;
+  background:#14233b;
+  color:#eaf2ff;
+  padding:12px 18px;
+  border-radius:12px;
+}
+button:hover{background:#203958}
+button:disabled{opacity:.35;cursor:not-allowed}
+main{max-width:900px;margin:auto;padding:15px}
+section{
+  background:#101c30;
+  border:1px solid #263b59;
+  border-radius:18px;
+  padding:20px;
+  margin-bottom:20px;
+}
+h2{margin-top:0}
+.tree{
+  text-align:center;
+  font-size:100px;
+  filter:drop-shadow(0 0 18px #3a8bca);
+}
+.gifts{text-align:center;font-size:30px}
+.wheel{
+  width:230px;height:230px;
+  margin:20px auto;
+  border-radius:50%;
+  border:8px solid #c5d9f7;
+  background:conic-gradient(
+    #365b88 0 45deg,
+    #b9a2dc 45deg 90deg,
+    #26466f 90deg 135deg,
+    #d8b86a 135deg 180deg,
+    #365b88 180deg 225deg,
+    #b9a2dc 225deg 270deg,
+    #26466f 270deg 315deg,
+    #d8b86a 315deg
+  );
+  display:grid;
+  place-items:center;
+  font-size:40px;
+  transition:transform 3s cubic-bezier(.15,.7,.15,1);
+}
+.center{text-align:center}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+}
+.day{
+  min-height:65px;
+  font-size:18px;
+}
+.day.opened{background:#24533f;border-color:#4caa7a}
+.day.locked{opacity:.3}
+#story,#result{line-height:1.7;white-space:pre-wrap}
+.chapter{border-bottom:1px solid #263b59;padding:12px 0}
+.chapter button{margin-top:8px}
+.small{color:#91a7c7;font-size:13px}
+@media(max-width:500px){
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .tree{font-size:75px}
+  .wheel{width:190px;height:190px}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>New Year</h1>
+  <p class="subtitle">Праздник маленьких чудес</p>
+</header>
+
+<nav>
+  <button onclick="showSection('treeSection')">Ёлка</button>
+  <button onclick="showSection('wheelSection')">Колесо</button>
+  <button onclick="showSection('adventSection')">Адвент</button>
+  <button onclick="showSection('bookSection')">Книга</button>
+</nav>
+
+<main>
+<section id="treeSection">
+  <h2>🎄 Новогодняя ёлка</h2>
+  <div class="tree">🎄</div>
+  <div class="gifts" id="treeGifts">🎁 🎁 🎁</div>
+  <p class="center">Под ёлкой тебя ждут сюрпризы.</p>
+</section>
+
+<section id="wheelSection">
+  <h2>🎡 Колесо фортуны</h2>
+  <div class="wheel" id="wheel">🎁</div>
+  <div class="center">
+    <button id="spinButton" onclick="spin()">Испытать удачу</button>
+    <p id="result"></p>
+    <p class="small">Легендарный приз — шанс 3%</p>
+  </div>
+</section>
+
+<section id="adventSection">
+  <h2>🎁 Адвент-календарь</h2>
+  <p>Открывай доступные дни. Пропущенные дни не исчезают!</p>
+  <div class="grid" id="calendar"></div>
+  <div id="story"></div>
+</section>
+
+<section id="bookSection">
+  <h2>📖 The Winter Tales</h2>
+  <p>История, которая продолжается каждый день.</p>
+  <div id="chapters"></div>
+</section>
+</main>
+
+<script>
+const STORAGE_KEY = "kosmo_shared_data";
+
+const stories = [
+  "Однажды зимним вечером герой нашёл под ёлкой загадочный подарок. На нём не было имени, только серебряная снежинка.",
+  "Внутри лежало письмо: «Когда выпадет первый снег, найди место, где начинается свет».",
+  "Утром герой заметил следы, ведущие к старому лесу. Они исчезали прямо у большой ели.",
+  "За воротами леса стоял незнакомец. Он молча протянул герою маленький фонарь.",
+  "На фонаре была надпись: «Свет появляется там, где его ждут».",
+  "В глубине леса герой увидел дом, которого раньше никогда не замечал.",
+  "На двери висел календарь с двадцатью четырьмя закрытыми окошками.",
+  "Первое окошко открылось само. За ним лежал ключ изо льда.",
+  "Ключ подошёл к маленькому сундуку в углу комнаты.",
+  "В сундуке оказалась старая книга с пустыми страницами.",
+  "Когда герой коснулся книги, на первой странице появились слова.",
+  "«Чтобы найти чудо, нужно поделиться им с кем-то ещё».",
+  "Герой решил вернуться в город и рассказать о своей находке.",
+  "Но утром книга снова оказалась пустой.",
+  "На этот раз на обложке появилась новая снежинка.",
+  "С каждым днём фонарь светил всё ярче.",
+  "Незнакомец снова появился у лесной тропы.",
+  "Он сказал: «Ты почти готов узнать тайну».",
+  "Герой открыл последнюю страницу книги.",
+  "Там была карта, ведущая обратно к старой ели.",
+  "Под елью стоял тот самый подарок.",
+  "Теперь на нём появилось имя героя.",
+  "Внутри лежал маленький серебряный колокольчик.",
+  "Когда колокольчик прозвенел, весь лес озарился праздничным светом. И герой понял: настоящее чудо — это то, чем мы делимся."
+];
+
+function loadData(){
+  try{
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  }catch(e){
+    return {};
+  }
+}
+
+function saveData(data){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+}
+
+let data=loadData();
+
+data.newYear ??= {
+  openedDays:[],
+  spins:0,
+  rewards:[],
+  lastSpinDate:null
+};
+
+data.inventory ??= {
+  outfits:[],
+  abilities:[],
+  badges:[]
+};
+
+function save(){
+  saveData(data);
+}
+
+function today(){
+  const now=new Date();
+  return {
+    month:now.getMonth()+1,
+    day:now.getDate()
+  };
+}
+
+function showSection(id){
+  document.getElementById(id).scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+}
+
+function renderCalendar(){
+  const calendar=document.getElementById("calendar");
+  calendar.innerHTML="";
+
+  const now=today();
+  const available=now.month===12?now.day:0;
+
+  for(let day=1;day<=24;day++){
+    const button=document.createElement("button");
+    button.className="day";
+
+    const opened=data.newYear.openedDays.includes(day);
+    const locked=day>available;
+
+    button.textContent=opened?"✓ "+day:"🎁 "+day;
+
+    if(opened)button.classList.add("opened");
+    if(locked)button.classList.add("locked");
+
+    button.disabled=locked;
+
+    button.onclick=()=>openDay(day);
+
+    calendar.appendChild(button);
+  }
+}
+
+function openDay(day){
+  if(data.newYear.openedDays.includes(day))return;
+
+  const now=today();
+  if(now.month!==12||day>now.day)return;
+
+  data.newYear.openedDays.push(day);
+
+  // Открытие адвента выдаёт награду только один раз.
+  const reward={
+    type:"advent",
+    day:day,
+    name:"Праздничный сюрприз №"+day
+  };
+
+  data.newYear.rewards.push(reward);
+  save();
+
+  document.getElementById("story").textContent=
+    "Глава "+day+"\n\n"+stories[day-1]+
+    "\n\n🎁 Получена награда: "+reward.name;
+
+  renderCalendar();
+  renderChapters();
+}
+
+function renderChapters(){
+  const container=document.getElementById("chapters");
+  container.innerHTML="";
+
+  const now=today();
+  const available=now.month===12?now.day:0;
+
+  for(let day=1;day<=24;day++){
+    if(day>available)break;
+
+    const div=document.createElement("div");
+    div.className="chapter";
+
+    const title=document.createElement("strong");
+    title.textContent="Глава "+day;
+
+    const button=document.createElement("button");
+    button.textContent="Читать";
+    button.onclick=()=>{
+      document.getElementById("story").textContent=
+        "Глава "+day+"\n\n"+stories[day-1];
+      showSection("adventSection");
+    };
+
+    div.append(title,document.createElement("br"),button);
+    container.appendChild(div);
+  }
+}
+
+function spin(){
+  const now=new Date();
+  const date=now.toISOString().slice(0,10);
+
+  if(data.newYear.lastSpinDate===date){
+    document.getElementById("result").textContent=
+      "Сегодня ты уже вращал колесо!";
+    return;
+  }
+
+  data.newYear.lastSpinDate=date;
+  data.newYear.spins++;
+
+  const roll=Math.random()*100;
+  let reward;
+
+  if(roll<3){
+    reward={
+      type:"legendary",
+      name:"Легендарный сюрприз",
+      rarity:"legendary"
+    };
+  }else if(roll<15){
+    reward={
+      type:"rare",
+      name:"Редкий сюрприз",
+      rarity:"rare"
+    };
+  }else{
+    reward={
+      type:"common",
+      name:"Праздничный сюрприз",
+      rarity:"common"
+    };
+  }
+
+  data.newYear.rewards.push(reward);
+  save();
+
+  const wheel=document.getElementById("wheel");
+  wheel.style.transform=
+    "rotate("+(1440+Math.random()*360)+"deg)";
+
+  document.getElementById("result").textContent=
+    "🎉 Ты получил: "+reward.name;
+
+  document.getElementById("spinButton").disabled=true;
+}
+
+renderCalendar();
+renderChapters();
+
+if(data.newYear.lastSpinDate===
+   new Date().toISOString().slice(0,10)){
+  document.getElementById("spinButton").disabled=true;
+}
+</script>
+</body>
+</html>
