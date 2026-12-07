@@ -1065,12 +1065,24 @@ id="nav-tabs-customizer">
                             <input type="checkbox" id="set-use-context" checked onchange="toggleUseContext(this.checked)">
                             <span class="cn-check-box"></span>
                             <span class="cn-check-label">
-                                <b style="display:block;font-size:14px;margin-bottom:4px;">Использовать Контекст <span class="setting-new-badge">НОВИНКА</span></b>
+                                <b style="display:block;font-size:14px;margin-bottom:4px;">Использовать Контекст</b>
                                 <span style="font-weight:400;font-size:12px;color:var(--on-surface-variant);line-height:1.45;display:block;">
                                     Рекомендуется. Выключение не занимает память чата, но ИИ может не помнить детали разговора.
                                 </span>
                             </span>
                         </label>
+                    </div>
+                    <div class="chat-card" style="margin-top:12px;" id="settings-profile-context">
+                        <label style="display:block;font-weight:600;margin-bottom:6px;font-size:13px;">Общий контекст «О вас»</label>
+                        <p style="font-size:12px;color:var(--on-surface-variant);line-height:1.45;margin:0 0 8px;">
+                          ИИ может дописывать сюда устойчивые факты о вас (тихо, без фраз вроде «я сохранил в контекст»).
+                          Лимит <b>50 000</b> символов (~50 КБ латиницей, кириллица в UTF-8 ближе к ~100 КБ — не 150).
+                          При переполнении <b>старые строки удаляются</b> автоматически.
+                        </p>
+                        <div class="profile-ctx-gauge"><div class="profile-ctx-gauge-bar"><div id="profile-context-fill"></div></div>
+                        <div id="profile-context-meta" style="font-size:11px;color:var(--on-surface-variant);margin:4px 0 8px;">0 / 50000</div></div>
+                        <textarea id="profile-context-editor" maxlength="50000" placeholder="Факты о вас, предпочтения, важные детали…" onchange="saveProfileContextFromUI()" style="width:100%;min-height:120px;box-sizing:border-box;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--on-surface);padding:10px;font:inherit;resize:vertical;"></textarea>
+                        <button type="button" class="modal-btn modal-btn-accept" style="margin-top:8px;" onclick="saveProfileContextFromUI()">Сохранить контекст</button>
                     </div>
 
                 </div>
