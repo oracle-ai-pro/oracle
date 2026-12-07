@@ -10782,3 +10782,204 @@ body.temp-chat-mode #temp-chat-topbar {
     bottom: auto !important;
   }
 }
+
+
+/* === Create a… Playground === */
+.cn-playground {
+  margin-top: 10px;
+  border: 1px solid var(--border, #333);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface, #121212);
+  max-width: 100%;
+}
+.pg-intro { margin-bottom: 4px; }
+.pg-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border, #333);
+  background: var(--surface-variant, #1a1a1a);
+}
+.pg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant, #aaa);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pg-tab .material-symbols-rounded { font-size: 18px; }
+.pg-tab.on {
+  background: var(--primary-container, rgba(127,180,255,.15));
+  color: var(--primary, #7fb4ff);
+  font-weight: 600;
+}
+.pg-pane { padding: 12px; }
+.pg-form-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+.pg-form-desc { font-size: 13px; color: var(--on-surface-variant); margin-bottom: 12px; }
+.pg-field { margin-bottom: 12px; }
+.pg-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.pg-input, .pg-form textarea.pg-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg, #0a0a0a);
+  color: var(--on-surface);
+  padding: 10px 12px;
+  font: inherit;
+}
+.pg-radio { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; cursor: pointer; }
+.pg-range { width: calc(100% - 36px); vertical-align: middle; }
+.pg-range-val { display: inline-block; width: 28px; text-align: center; font-size: 13px; font-weight: 600; }
+.pg-submit {
+  margin-top: 8px;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  background: var(--primary, #7fb4ff);
+  color: #0a0a0a;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pg-doc-title { margin: 0 0 12px; font-size: 18px; }
+.pg-doc-sec { margin-bottom: 14px; }
+.pg-doc-sec h4 { margin: 0 0 6px; font-size: 14px; color: var(--primary); }
+.pg-doc-sec p { margin: 0; font-size: 13px; line-height: 1.5; opacity: .92; }
+.pg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pg-table th, .pg-table td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+.pg-table th { background: var(--surface-variant); }
+.pg-keep, .pg-slides, .pg-mind { font-size: 13px; line-height: 1.45; }
+.pg-slide { display: none; padding: 12px; border-radius: 12px; background: var(--surface-variant); }
+.pg-slide.on { display: block; }
+.pg-code-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pg-code-lang { font-size: 12px; color: var(--on-surface-variant); margin-right: auto; }
+.pg-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-variant);
+  color: var(--on-surface);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pg-tool-btn.primary {
+  background: var(--primary);
+  color: #0a0a0a;
+  border-color: transparent;
+  font-weight: 600;
+}
+.pg-tool-btn .material-symbols-rounded { font-size: 16px; }
+.pg-code-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: #d4d4d4;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: auto;
+  max-height: 320px;
+}
+body.light-theme .pg-code-pre { background: #f4f4f5; color: #18181b; }
+body.light-theme .pg-submit { color: #fff; }
+
+/* playground submit real */
+.pg-form.pg-submitted { opacity: 0.85; }
+.pg-form.pg-submitted .pg-submit { opacity: 0.7; cursor: default; }
+.profile-ctx-gauge-bar {
+  height: 6px; border-radius: 99px; background: var(--surface-variant, #222); overflow: hidden;
+}
+#profile-context-fill {
+  height: 100%; width: 0; background: var(--primary, #7fb4ff); border-radius: 99px; transition: width .25s ease;
+}
+
+/* user bubble markdown + attach strip */
+.user-msg .user-md-body,
+.user-bubble .user-md-body {
+  white-space: normal;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.user-msg .user-md-body strong,
+.user-bubble .user-md-body strong { font-weight: 700; }
+.user-msg .user-md-body em { font-style: italic; }
+.user-msg .user-md-body code,
+.user-bubble .user-md-body code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.92em;
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: rgba(0,0,0,.08);
+}
+body:not(.light-theme) .user-msg .user-md-body code { background: rgba(255,255,255,.12); }
+.user-attach-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.user-attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0,0,0,.08);
+  font-size: 12px;
+}
+body:not(.light-theme) .user-attach-chip { background: rgba(255,255,255,.1); }
+.user-attach-chip img {
+  width: 36px; height: 36px; object-fit: cover; border-radius: 8px;
+}
+.user-attach-chip .material-symbols-rounded { font-size: 18px; opacity: .85; }
+body.limits-no-attach .plus-menu-item[data-attach],
+body.limits-no-attach #plus-attach-file,
+body.limits-no-attach #plus-attach-lib {
+  display: none !important;
+}
+
+/* scroll to bottom FAB */
+.chat-scroll-down-btn {
+  position: absolute;
+  right: 18px;
+  bottom: calc(var(--cn-input-h, 72px) + 18px);
+  z-index: 25;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #333);
+  background: var(--surface, #1a1a1a);
+  color: var(--on-surface, #fff);
+  box-shadow: 0 4px 16px rgba(0,0,0,.25);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.chat-scroll-down-btn.visible,
+.chat-scroll-down-btn:not([hidden]) {
+  display: inline-flex;
+}
+.chat-scroll-down-btn[hidden] { display: none !important; }
+.chat-scroll-down-btn .material-symbols-rounded { font-size: 22px; }
+#screen-chat { position: relative; }
+body.chat-empty .chat-scroll-down-btn { display: none !important; }
+@media (max-width: 700px) {
+  .chat-scroll-down-btn { right: 12px; bottom: calc(var(--cn-input-h, 72px) + 12px); }
+}
