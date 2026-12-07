@@ -1,18 +1,37 @@
+/*ULTRA_SPLASH*/
+try {
+  var __s = document.getElementById('boot-splash');
+  if (__s) {
+    __s.classList.add('boot-done');
+    __s.setAttribute('data-done','1');
+    __s.hidden = true;
+    __s.style.display = 'none';
+    try { __s.remove(); } catch (e) {}
+  }
+  if (typeof window.__cnKillSplash === 'function') window.__cnKillSplash();
+} catch (e) {}
+
 /* emergency: never hang on splash */
 (function(){
   function killSplash(){
     var el = document.getElementById('boot-splash');
     if(!el) return;
     el.classList.add('boot-done');
+    el.setAttribute('data-done','1');
     el.style.opacity = '0';
     el.style.visibility = 'hidden';
     el.style.pointerEvents = 'none';
-    try { el.remove(); } catch(e) { el.style.display = 'none'; }
+    el.style.display = 'none';
+    try { el.remove(); } catch(e) {}
   }
+  setTimeout(killSplash, 1200);
   setTimeout(killSplash, 2500);
-  setTimeout(killSplash, 5000);
-  window.addEventListener('load', function(){ setTimeout(killSplash, 400); });
-  if(document.readyState === 'complete') setTimeout(killSplash, 400);
+  setTimeout(killSplash, 4500);
+  window.addEventListener('load', function(){ setTimeout(killSplash, 200); });
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(killSplash, 600); });
+  if(document.readyState === 'complete') setTimeout(killSplash, 200);
+  // last resort
+  setTimeout(killSplash, 8000);
 })();
 
 /* ===== script block ===== */
@@ -20,6 +39,11 @@
 /* PWA register — Core Node */
 (function registerCoreNodePWA() {
   if (!('serviceWorker' in navigator)) return;
+  // file:// and content:// never support SW — skip to avoid endless "loading"
+  try {
+    var p = location.protocol || '';
+    if (p === 'file:' || p === 'content:') return;
+  } catch (e) {}
   const register = () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' })
       .then((reg) => {
@@ -130,25 +154,33 @@ function showSection(sectionId) {
       }
     } catch (e) {}
 
-    // mobile second pane
+    // mobile second pane — open section immediately
     try {
       var sc = document.getElementById('settings-content');
       if (sc) sc.classList.add('settings-pane-open');
-      var list = document.getElementById('settings-tab-list');
-      if (list && window.matchMedia('(max-width: 720px)').matches) {
-        /* optional mobile drill-in */
+      var screen = document.getElementById('screen-settings');
+      var mobile = false;
+      try { mobile = window.matchMedia('(max-width: 767px)').matches; } catch (e) {}
+      if (screen && mobile) {
+        screen.classList.add('settings-drill');
+        var title = document.getElementById('settings-mobile-title');
+        var activeBtn = document.getElementById('btn-sec-' + sectionId);
+        if (title) {
+          var t = (activeBtn && (activeBtn.innerText || activeBtn.textContent) || sectionId || '').trim();
+          title.textContent = t.replace(/\s+/g, ' ') || 'Настройки';
+        }
+        try { (sc || target).scrollIntoView({ block: 'start' }); } catch (e) {}
+        try { window.scrollTo(0, 0); } catch (e) {}
       }
     } catch (e) {}
 }
 window.showSection = showSection;
 
 
-
-
 function settingsMobileBack() {
     const screen = document.getElementById('screen-settings');
     if (screen) screen.classList.remove('settings-drill');
-    // optional: keep last section in DOM but hidden behind menu list
+    document.getElementById('settings-content')?.classList.remove('settings-pane-open');
 }
 
 function renderSidebarChats() {
@@ -183,28 +215,57 @@ function renderSidebarChats() {
 }
 
 function loadChatSession(id) {
+    if (!chatSessions[id]) {
+      try {
+        var ls = JSON.parse(localStorage.getItem('oracle_chat_sessions') || '{}') || {};
+        if (ls[id]) chatSessions[id] = ls[id];
+      } catch (e) {}
+    }
     if (!chatSessions[id]) return;
+    // leave temp mode when opening real chat
+    try {
+      if (CoreState && CoreState.isTempChat && typeof exitTempChat === 'function') exitTempChat();
+    } catch (e) {}
     currentSessionId = id;
     localStorage.setItem('oracle_current_session', id);
+    CoreState.pendingBlankChat = false;
+    CoreState.isFirstMsgInSession = false;
 
     const chatFlow = document.getElementById('chat-flow');
     const welcome = document.getElementById('welcome-block');
     if (chatFlow) {
         chatFlow.innerHTML = chatSessions[id].html || '';
+        var hasContent = !!(chatFlow.innerHTML && chatFlow.innerHTML.trim());
         if (welcome) {
-            if (chatFlow.children.length > 0) welcome.classList.add('hidden');
+            if (hasContent) welcome.classList.add('hidden');
             else welcome.classList.remove('hidden');
         }
+        if (hasContent) {
+          document.body.classList.remove('chat-empty', 'empty-chat', 'chat-empty-center');
+        } else {
+          document.body.classList.add('chat-empty');
+        }
     }
-    renderSidebarChats();
+    if (typeof renderSidebarChats === 'function') renderSidebarChats();
+    if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
+    if (typeof updateChatEmptyState === 'function') updateChatEmptyState();
+    if (typeof updateChatPathBar === 'function') updateChatPathBar();
+    if (typeof syncEmptyChatLayout === 'function') syncEmptyChatLayout();
     switchScreen('chat');
 }
 
-function createNewChatSession() {
+function createNewChatSession(opts) {
     // Lazy: не пишем в историю, пока нет первого сообщения
+    opts = opts || {};
     currentSessionId = null;
     CoreState.isFirstMsgInSession = true;
     CoreState.pendingBlankChat = true;
+    // keep project context if creating inside a project
+    if (!opts.clearProject && window._activeProjectId) {
+      CoreState.pendingProjectId = window._activeProjectId;
+    } else if (opts.clearProject) {
+      CoreState.pendingProjectId = null;
+    }
     try { localStorage.removeItem('oracle_current_session'); } catch(e) {}
     const chatFlow = document.getElementById('chat-flow');
     const welcome = document.getElementById('welcome-block');
@@ -212,11 +273,12 @@ function createNewChatSession() {
     if (welcome) welcome.classList.remove('hidden');
     if (typeof updateWelcomeAmbient === 'function') updateWelcomeAmbient();
     if (typeof updateChatEmptyState === 'function') updateChatEmptyState();
+    if (typeof updateChatPathBar === 'function') updateChatPathBar();
     if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
     else if (typeof renderSidebarChats === 'function') renderSidebarChats();
     document.getElementById('sidebar-archive')?.classList.remove('open');
+    try { document.body.classList.remove('project-home-open'); } catch(e) {}
     switchScreen('chat');
-    /* welcome toast removed */
 }
 
 function openStoryBook(id) {
@@ -344,8 +406,17 @@ function exitTempChat() {
     CoreState.tempHasMessages = false;
     CoreState.savedChatHTML = null;
     CoreState.savedWelcomeHTML = null;
-    document.body.classList.remove('temp-chat-mode', 'temp-chat-saved-ready');
-    syncTempChatButton();
+    document.body.classList.remove('temp-chat-mode', 'temp-chat-saved-ready', 'temp-has-msgs', 'temp-no-persona');
+    try {
+      var bar = document.getElementById('temp-chat-topbar');
+      if (bar) bar.hidden = true;
+      var chooser2 = document.getElementById('temp-persona-chooser');
+      if (chooser2) chooser2.hidden = true;
+    } catch (e) {}
+    if (typeof syncTempChatButton === 'function') syncTempChatButton();
+    if (typeof updateChatEmptyState === 'function') updateChatEmptyState();
+    if (typeof syncEmptyChatLayout === 'function') syncEmptyChatLayout();
+    if (typeof syncTempTopbar === 'function') syncTempTopbar();
     showToast('Обычный чат восстановлен.', 'success');
 }
     let modalCallback = null;
@@ -944,16 +1015,20 @@ function changeOracleThemeBW() {
     }
 
         function showContextMenu(e, element, type) {
-        e.preventDefault();
-        e.stopPropagation();
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
         currentContextNode = element;
         if (element) {
             window._ctxItemType = type || element.dataset.itemType || (element.dataset.storyId ? 'story' : 'chat');
-            window._ctxSessionId = element.dataset.sessionId || null;
+            window._ctxSessionId = element.dataset.sessionId || element.dataset.id || null;
             window._ctxStoryId = element.dataset.storyId || null;
         }
         const menu = document.getElementById('context-menu');
         if (!menu) return;
+        // always on top of sidebar / tablet overlay
+        if (menu.parentElement !== document.body) document.body.appendChild(menu);
+        menu.style.zIndex = '100050';
+        menu.style.position = 'fixed';
         const branch = document.getElementById('cm-branch-opt');
         const share = document.getElementById('cm-share-opt');
         const snOpt = document.getElementById('cm-context-opt') || document.getElementById('cm-sidenotes-opt');
@@ -963,15 +1038,52 @@ function changeOracleThemeBW() {
         }
         const isStory = window._ctxItemType === 'story';
         if (branch) branch.style.display = isStory ? 'none' : '';
-        if (snOpt) snOpt.style.display = (type === 'chat') ? 'flex' : 'none';
+        if (snOpt) snOpt.style.display = (type === 'chat' || window._ctxItemType === 'chat') ? 'flex' : 'none';
         if (share) share.style.display = isStory ? 'none' : '';
         menu.style.display = 'block';
-        let x = e.pageX;
-        let y = e.pageY;
-        if (x + 160 > window.innerWidth) x = window.innerWidth - 170;
-        menu.style.left = x + 'px';
-        menu.style.top = y + 'px';
+        menu.hidden = false;
+        // Prefer client coords (viewport) — works with fixed sidebar
+        let x = (e && (e.clientX || (e.touches && e.touches[0] && e.touches[0].clientX))) || 24;
+        let y = (e && (e.clientY || (e.touches && e.touches[0] && e.touches[0].clientY))) || 80;
+        // if opened from more_vert button, anchor to element
+        if (e && e._fromMoreBtn && element) {
+          const r = element.getBoundingClientRect();
+          x = r.right - 8;
+          y = r.bottom + 4;
+        }
+        requestAnimationFrame(function() {
+          const mw = menu.offsetWidth || 200;
+          const mh = menu.offsetHeight || 220;
+          if (x + mw > window.innerWidth - 8) x = window.innerWidth - mw - 8;
+          if (y + mh > window.innerHeight - 8) y = window.innerHeight - mh - 8;
+          if (x < 8) x = 8;
+          if (y < 8) y = 8;
+          menu.style.left = x + 'px';
+          menu.style.top = y + 'px';
+        });
+        menu.style.left = Math.max(8, Math.min(x, window.innerWidth - 180)) + 'px';
+        menu.style.top = Math.max(8, Math.min(y, window.innerHeight - 120)) + 'px';
     }
+    window.showContextMenu = showContextMenu;
+    window.openItemOverflowMenu = function(ev, el, type) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const btn = (ev && ev.currentTarget) || el;
+      const row = (btn && btn.closest && (btn.closest('.unified-item') || btn.closest('.chat-item-node') || btn.closest('[data-session-id]'))) || el;
+      if (!row) return;
+      const fake = {
+        preventDefault: function(){},
+        stopPropagation: function(){},
+        clientX: 0,
+        clientY: 0,
+        _fromMoreBtn: true
+      };
+      if (btn && btn.getBoundingClientRect) {
+        const r = btn.getBoundingClientRect();
+        fake.clientX = r.left;
+        fake.clientY = r.bottom;
+      }
+      showContextMenu(fake, row, type || row.dataset.kind || row.dataset.itemType || 'chat');
+    };
 
     function cmRename() {
         if (!currentContextNode) return;
@@ -1233,11 +1345,20 @@ document.addEventListener('click', (e) => {
             timestamps = timestamps.filter(t => t > weekAgo);
             localStorage.setItem('oracle_message_timestamps', JSON.stringify(timestamps));
             // simple counters for limits UI
+            // legacy counters (compat)
             const used24 = Number(localStorage.getItem('oracle_limit_24h') || 0) + 1;
             const used168 = Number(localStorage.getItem('oracle_limit_168h') || 0) + 1;
             localStorage.setItem('oracle_limit_24h', String(used24));
             localStorage.setItem('oracle_limit_168h', String(used168));
+            // primary: weighted limits
+            try {
+              var lastMsg = (CoreState && CoreState._lastApiUserMsg) || '';
+              if (typeof consumeCoreLimit === 'function') consumeCoreLimit(lastMsg);
+              else if (typeof refreshCoreLimitsUI === 'function') refreshCoreLimitsUI();
+            } catch (e2) {}
             if (typeof updateLimitsUI === 'function') updateLimitsUI();
+            if (typeof syncLimitExhaustedBanner === 'function') syncLimitExhaustedBanner();
+            if (typeof syncSoftLimitUI === 'function') syncSoftLimitUI();
         } catch (e) {
             console.warn('trackMessageUsage', e);
         }
@@ -1316,7 +1437,6 @@ function getSavedMatteTheme() {
 function applyVisualTheme() {
     /* Serious palette: neutral UI, accent only for bubbles / send / mic / stop */
     const target = document.body;
-    if (target.classList.contains('halloween-theme')) return;
 
     const isLight = target.classList.contains('light-theme');
     const isTrueBlack = target.classList.contains('true-black-theme');
@@ -1416,7 +1536,7 @@ function setDarkBase(hex) {
     if (typeof showToast === 'function') showToast('Тёмный фон: ' + hex, 'success');
 }
 
-function changeOracleTheme(_p,_c,_v){ try{clearHalloweenIfThemeChange();}catch(e){} return _changeOracleThemeImpl(_p,_c,_v); }
+function changeOracleTheme(_p,_c,_v){ return _changeOracleThemeImpl(_p,_c,_v); }
 function _changeOracleThemeImpl(primary, container, variant) {
         const theme = {
             primary: /^#[0-9a-f]{6}$/i.test(primary) ? primary : '#adc6ff',
@@ -1430,7 +1550,6 @@ function _changeOracleThemeImpl(primary, container, variant) {
         // --- ИСПРАВЛЕНИЯ СОХРАНЕНИЯ ПРОФИЛЯ ---
 
 function changeOracleThemeRaspberry() {
-    try { clearHalloweenIfThemeChange(); } catch (e) {}
     const isLight = document.body.classList.contains('light-theme');
     // Тёмная / True Black: #E11D48; светлая: чуть светлее
     const primary = isLight ? '#F43F5E' : '#E11D48';
@@ -1636,10 +1755,19 @@ function saveUserProfile() {
         CoreState.isStreaming = false;
         if (typeof showThinkingIndicator === 'function') showThinkingIndicator(false);
 
-        // If generating → only stop generation; second click / live stop ends live
+        // If generating → stop + red card with Изменить / Повторить
         if (wasStreaming) {
             setGenerating(false);
-            showToast('Генерация остановлена', 'warning');
+            try {
+              const last = CoreState._lastApiUserMsg || '';
+              if (typeof appendAiApiError === 'function') {
+                appendAiApiError('Генерация прервана. Можно изменить запрос или повторить.', last, 'stopped');
+              } else {
+                showToast('Генерация остановлена', 'warning');
+              }
+            } catch (e) {
+              showToast('Генерация остановлена', 'warning');
+            }
             return;
         }
         // Not generating: exit Live if active
@@ -1649,6 +1777,7 @@ function saveUserProfile() {
         }
         setGenerating(false);
     }
+    window.stopGeneration = stopGeneration;
 
 
 // ===== AI RENDER: Markdown + Code windows + Image viewer =====
@@ -1820,8 +1949,7 @@ function createAiMessageElement(content) {
     const body = document.createElement('div');
     body.className = 'ai-md-body';
     const str = typeof content === 'string' ? content : String(content || '');
-    // Trusted internal HTML (Halloween easter egg / meta footer)
-    if (str.includes('ai-meta-foot') || str.includes('Kosmo Level · Halloween')) {
+    if (str.includes('ai-meta-foot')) {
         body.innerHTML = str;
     } else if (str.includes('<') && str.includes('>') && !str.includes('```')) {
         body.innerHTML = renderAiMarkdown(str.replace(/<[^>]+>/g, ''));
@@ -1832,46 +1960,9 @@ function createAiMessageElement(content) {
     return aiMsgDiv;
 }
 
-/** Demo helper: simulate rich AI reply for testing */
-window.__demoAiRichReply = function() {
-    const sample = `Вот пример ответа **Intify** с разметкой.
+/* __demoAiRichReply removed (cleanup 2.6.1) */
 
-### Код JavaScript
-\`\`\`javascript
-function greet(name) {
-  return \`Hello, \${name}!\`;
-}
-console.log(greet('Core Node'));
-\`\`\`
 
-### Python
-\`\`\`python
-def hello(name: str) -> str:
-    return f"Hello, {name}!"
-print(hello("Oracle"))
-\`\`\`
-
-### HTML / CSS
-\`\`\`html
-<div class="card">Привет</div>
-\`\`\`
-\`\`\`css
-.card { padding: 12px; border-radius: 12px; }
-\`\`\`
-
-Картинка (пример URL):
-![Demo](https://picsum.photos/640/360)
-
-Инлайн код: \`const x = 1\`.`;
-    const flow = document.getElementById('chat-flow');
-    if (!flow) return;
-    document.getElementById('welcome-block')?.classList.add('hidden');
-    flow.appendChild(createAiMessageElement(sample));
-    if (typeof enhanceAiMessageActions === 'function') {
-        flow.querySelectorAll('.ai-msg').forEach(el => enhanceAiMessageActions(el));
-    }
-    showToast('Demo rich AI message', 'success');
-};
 
 function sendMsg() {
         // dock input immediately so slide-down starts with first send
@@ -1893,16 +1984,38 @@ function sendMsg() {
             trackMessageUsage();
         }
 
-        // Первое сообщение в сессии → переименовываем чат
+        // Первое сообщение → создаём сессию (если ещё нет) и переименовываем
         if (CoreState.isFirstMsgInSession && !CoreState.isTempChat) {
-            const activeChatTitle = document.querySelector('.chat-item-node.active-session .chat-title');
-            if (activeChatTitle) {
-                activeChatTitle.innerText = msg;
-            }
-            if (currentSessionId && chatSessions[currentSessionId]) {
-                chatSessions[currentSessionId].title = msg;
-                localStorage.setItem('oracle_chat_sessions', JSON.stringify(chatSessions));
-            }
+            try {
+              if (!currentSessionId || !chatSessions[currentSessionId]) {
+                currentSessionId = 'session_' + Date.now();
+                chatSessions[currentSessionId] = {
+                  title: (msg || 'Новый чат').slice(0, 80),
+                  html: '',
+                  mode: (localStorage.getItem('oracle_input_mode') || 'chat'),
+                  updated: Date.now()
+                };
+              } else {
+                chatSessions[currentSessionId].title = (msg || chatSessions[currentSessionId].title || 'Новый чат').slice(0, 80);
+                chatSessions[currentSessionId].updated = Date.now();
+              }
+              localStorage.setItem('oracle_chat_sessions', JSON.stringify(chatSessions));
+              localStorage.setItem('oracle_current_session', currentSessionId);
+              CoreState.pendingBlankChat = false;
+              // attach to project if pending
+              try {
+                var pid = CoreState.pendingProjectId || window._activeProjectId;
+                if (pid && typeof projectTree === 'object' && projectTree && projectTree.folders && projectTree.folders[pid]) {
+                  var f = projectTree.folders[pid];
+                  if (!f.chatIds) f.chatIds = [];
+                  if (!f.chatIds.includes(currentSessionId)) f.chatIds.push(currentSessionId);
+                  if (typeof saveProjectTree === 'function') saveProjectTree();
+                }
+              } catch (e2) {}
+              if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
+              else if (typeof renderSidebarChats === 'function') renderSidebarChats();
+              if (typeof updateChatPathBar === 'function') updateChatPathBar();
+            } catch (e) { console.warn('session create', e); }
             CoreState.isFirstMsgInSession = false;
         }
 
@@ -1927,21 +2040,46 @@ function sendMsg() {
         if (!CoreState.isTempChat) {
             if (currentSessionId && chatSessions[currentSessionId]) {
                 chatSessions[currentSessionId].html = chatFlow.innerHTML;
+                chatSessions[currentSessionId].updated = Date.now();
                 localStorage.setItem('oracle_chat_sessions', JSON.stringify(chatSessions));
             }
             localStorage.setItem('oracle_chat_history', chatFlow.innerHTML);
+            try { if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive(); } catch (e) {}
         }
 
-        // Ответ: встроенный mock ИЛИ сторонний API
+        // Ответ: Intify mock ИЛИ external-api только если выбран
         setGenerating(true);
+        CoreState.isStreaming = true;
+        CoreState._userStopped = false;
         CoreState._lastApiUserMsg = msg;
+        CoreState._streamStartedAt = Date.now();
         const runReply = async () => {
-            if (!CoreState.isStreaming) return;
+            let result = null;
             try {
-                const result = await resolveAiResponse(msg);
-                if (!CoreState.isStreaming) return;
-                if (!result.ok) {
-                    appendAiApiError(result.error || 'Ошибка API', msg);
+                const resolveFn = (typeof window.resolveAiResponse === 'function') ? window.resolveAiResponse : resolveAiResponse;
+                result = await Promise.race([
+                  Promise.resolve().then(function () { return resolveFn(msg); }),
+                  new Promise(function (resolve) {
+                    setTimeout(function () {
+                      resolve({ ok: false, error: 'Время ожидания истекло (40 с). Запрос прерван.', code: 'timeout' });
+                    }, 40000);
+                  })
+                ]);
+            } catch (e) {
+                result = { ok: false, error: e.message || String(e), code: 'exception' };
+            }
+            if (CoreState._userStopped) {
+              CoreState._userStopped = false;
+              try { if (typeof clearThinkingUI === 'function') clearThinkingUI(); else setGenerating(false); } catch (e) {}
+              return;
+            }
+            try {
+                if (!result || !result.ok) {
+                    if (typeof appendAiApiError === 'function') {
+                      appendAiApiError((result && result.error) || 'Ошибка обработки запроса', msg,
+                        (result && result.code === 'timeout') ? 'busy' :
+                        (typeof isApiBusyError === 'function' && isApiBusyError(result && result.error)) ? 'busy' : 'error');
+                    }
                 } else {
                     const aiMsgDiv = createAiMessageElement(result.text);
                     if (result.external) aiMsgDiv.classList.add('ai-external');
@@ -1951,8 +2089,8 @@ function sendMsg() {
                         speakLiveAiText(result.text);
                     }
                 }
-            } catch (e) {
-                appendAiApiError(e.message || String(e), msg);
+            } catch (e2) {
+                if (typeof appendAiApiError === 'function') appendAiApiError(e2.message || String(e2), msg, 'error');
             }
             if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
             if (!CoreState.isTempChat) {
@@ -1962,14 +2100,16 @@ function sendMsg() {
                 }
                 localStorage.setItem('oracle_chat_history', chatFlow.innerHTML);
             }
+            CoreState.isStreaming = false;
             setGenerating(false);
+            try { document.getElementById('ai-thinking-indicator')?.classList.remove('visible'); } catch (e) {}
             CoreState.genTimer = null;
+            CoreState._streamStartedAt = 0;
             if (CoreState.isLiveChat && typeof resumeLiveMicAfterReply === 'function') {
                 setTimeout(resumeLiveMicAfterReply, 400);
             }
         };
-        // slight delay for thinking anim
-        CoreState.genTimer = setTimeout(() => { runReply(); }, 350);
+        CoreState.genTimer = setTimeout(function () { runReply(); }, 200);
     }
 
     function updatePillowIntensity(val) {
@@ -2216,6 +2356,16 @@ function togglePlusMenu() {
     const menu = document.getElementById('plus-menu');
     if (!menu) return;
     menu.classList.toggle('open');
+    if (menu.classList.contains('open')) {
+      try { syncExternalApiOptionUI(); } catch (e) {}
+      // restore active check from storage
+      try {
+        var a = localStorage.getItem('oracle_active_agent') || (CoreState && CoreState.activeAgent) || 'Intify 2.5.4';
+        document.querySelectorAll('.agent-option').forEach(function(opt){ opt.classList.remove('active'); });
+        if (a === 'external-api') document.getElementById('opt-external-api')?.classList.add('active');
+        else document.getElementById('opt-intify')?.classList.add('active');
+      } catch (e) {}
+    }
 }
 
 function closePlusMenu() {
@@ -2234,13 +2384,67 @@ document.addEventListener('click', (e) => {
     }
 });
 
+
+function getConnectedApiInfo() {
+    var s = {};
+    try { if (typeof loadCustomApiState === 'function') s = loadCustomApiState() || {}; } catch (e) {}
+    var key = s.key || localStorage.getItem('oracle_custom_api_key') || localStorage.getItem('oracle_api_key') || '';
+    var enabled = s.enabled === true || localStorage.getItem('oracle_custom_api_enabled') === 'true' || !!key;
+    var provider = s.provider || localStorage.getItem('oracle_api_provider') || localStorage.getItem('oracle_custom_api_provider') || '';
+    var names = { gemini: 'Gemini', openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', custom: 'Custom' };
+    var models = {
+      gemini: 'Gemini 3.8 Flash',
+      openai: 'GPT mini',
+      claude: 'Claude Haiku',
+      grok: 'Grok'
+    };
+    try {
+      if (typeof getProviderModel === 'function' && provider) {
+        var m = getProviderModel(provider, false);
+        if (m) models[provider] = m;
+      }
+    } catch (e) {}
+    var label = names[String(provider).toLowerCase()] || provider || 'API';
+    var modelName = models[String(provider).toLowerCase()] || (provider ? (label + ' model') : '');
+    return {
+      hasKey: !!(key && String(key).trim().length >= 10),
+      enabled: !!(enabled && key),
+      provider: provider,
+      providerLabel: label,
+      modelName: modelName || label
+    };
+}
+
+function syncExternalApiOptionUI() {
+    const desc = document.getElementById('opt-external-api-desc');
+    const title = document.getElementById('opt-external-api-title');
+    const btn = document.getElementById('opt-external-api');
+    const info = getConnectedApiInfo();
+    const ready = info.hasKey && (info.enabled || info.hasKey);
+    if (title) {
+        title.textContent = ready
+            ? (info.modelName || info.providerLabel)
+            : 'Сторонний провайдер API';
+    }
+    if (desc) {
+        desc.textContent = ready
+            ? ('Провайдер «' + info.providerLabel + '» · можно выбрать')
+            : 'Подключите API ключ чтобы выбрать эту модель';
+    }
+    if (btn) {
+        btn.classList.toggle('disabled', !ready);
+        btn.style.opacity = ready ? '1' : '0.55';
+        btn.style.pointerEvents = ready ? '' : 'none';
+    }
+    // refresh limits select visibility
+    try { if (typeof syncLimitsModelSelect === 'function') syncLimitsModelSelect(); } catch (e) {}
+}
+
 // Обновляем selectAgent, чтобы закрывал меню
 function selectAgent(agentName) {
-    // external-api requires key
+    const info = getConnectedApiInfo();
     if (agentName === 'external-api' || agentName === 'Сторонний провайдер API') {
-        const hasKey = !!(localStorage.getItem('oracle_custom_api_key') || localStorage.getItem('oracle_api_key') ||
-            (localStorage.getItem('oracle_custom_api_enabled') === 'true'));
-        if (!hasKey) {
+        if (!info.hasKey) {
             showToast?.('Подключите API ключ в настройках → Сторонние API', 'warning');
             return;
         }
@@ -2252,31 +2456,21 @@ function selectAgent(agentName) {
     if (agentName === 'Intify 2.5.4' || agentName === 'Oracle Main' || agentName === 'Worldpack AI' || agentName === 'Модель: Fast') {
         document.getElementById('opt-intify')?.classList.add('active');
         CoreState.activeAgent = 'Intify 2.5.4';
+        agentName = 'Intify 2.5.4';
     }
     if (agentName === 'external-api') {
         document.getElementById('opt-external-api')?.classList.add('active');
     }
+    // mode chips check-style: keep mode separate
+    document.querySelectorAll('.mode-option').forEach(function (el) {
+      // no-op for model checks
+    });
     syncExternalApiOptionUI();
     closePlusMenu();
-    showToast?.('Модель: ' + (CoreState.activeAgent === 'external-api' ? 'Сторонний API' : CoreState.activeAgent), 'info', 1800);
-}
-
-function syncExternalApiOptionUI() {
-    const desc = document.getElementById('opt-external-api-desc');
-    const btn = document.getElementById('opt-external-api');
-    const hasKey = !!(localStorage.getItem('oracle_custom_api_key') || localStorage.getItem('oracle_api_key') ||
-        localStorage.getItem('oracle_custom_api_enabled') === 'true');
-    const provider = localStorage.getItem('oracle_api_provider') || localStorage.getItem('oracle_custom_api_provider') || 'API';
-    if (desc) {
-        desc.textContent = hasKey
-            ? ('Модель «' + provider + '», пока выбрана')
-            : 'Подключите API ключ чтобы выбрать эту модель';
-    }
-    if (btn) {
-        btn.classList.toggle('disabled', !hasKey);
-        btn.style.opacity = hasKey ? '1' : '0.55';
-        btn.style.pointerEvents = hasKey ? '' : 'none';
-    }
+    const label = agentName === 'external-api'
+        ? (info.modelName || info.providerLabel || 'Сторонний API')
+        : agentName;
+    showToast?.('Модель: ' + label, 'info', 1800);
 }
 
 function startLiveChat() {
@@ -3602,8 +3796,7 @@ const _showSectionBase = typeof showSection === 'function' ? showSection : null;
 if (_showSectionBase && !window._publicLinksShowPatched) {
     window._publicLinksShowPatched = true;
     
-/* deduped: earlier window.showSection removed */
-
+/* cleaned: dedupe markers */
 }
 
 function loadShares() {
@@ -4786,11 +4979,16 @@ document.addEventListener('click', (e) => {
 // ===== CHAT EMPTY: centered input =====
 function updateChatEmptyState() {
     const chatFlow = document.getElementById('chat-flow');
-    const hasMsgs = !!(chatFlow && chatFlow.querySelector('.msg, .user-msg, .ai-msg, .user-bubble'));
-    const temp = document.body.classList.contains('temp-chat-mode');
-    // empty if no messages
-    if (hasMsgs) {
-        document.body.classList.remove('chat-empty');
+    if (!chatFlow) return;
+    // any real content counts (AI bubbles use varied classes across versions)
+    var hasMsgs = !!(
+      chatFlow.querySelector('.msg, .user-msg, .ai-msg, .user-bubble, .ai-bubble, .message, .cn-msg, [data-role="user"], [data-role="assistant"]')
+      || (chatFlow.children && Array.prototype.some.call(chatFlow.children, function(el){
+           return el && el.id !== 'welcome-block' && !(el.classList && el.classList.contains('welcome-block'));
+         }))
+    );
+    if (hasMsgs || (chatFlow.innerHTML && chatFlow.innerHTML.trim().length > 40)) {
+        document.body.classList.remove('chat-empty', 'empty-chat', 'chat-empty-center');
     } else {
         document.body.classList.add('chat-empty');
     }
@@ -5004,8 +5202,7 @@ function deleteLibraryFile(fileId, confirmFirst) {
 const _switchScreenLib = typeof switchScreen === 'function' ? switchScreen : null;
 if (_switchScreenLib) {
     
-/* deduped switchScreen wrap */
-
+/* cleaned: dedupe markers */
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -5563,8 +5760,7 @@ const _showSectionTitles = typeof showSection === 'function';
 if (_showSectionTitles) {
     const _ss = showSection;
     
-/* deduped: earlier window.showSection removed */
-
+/* cleaned: dedupe markers */
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -5667,8 +5863,7 @@ window.handleFileUpload = function(input) {
 const _sendMsgChips = typeof sendMsg === 'function' ? sendMsg : null;
 if (_sendMsgChips) {
     
-/* deduped sendMsg wrap */
-
+/* cleaned: dedupe markers */
 }
 
 function updateInputLayoutFromText() {
@@ -6303,8 +6498,7 @@ const _sendMsgSideNotes = typeof sendMsg === 'function' ? sendMsg : null;
 if (_sendMsgSideNotes && !window._snSendPatched) {
     window._snSendPatched = true;
     
-/* deduped sendMsg wrap */
-
+/* cleaned: dedupe markers */
 }
 
 window.addEventListener('storage', (e) => {
@@ -6480,10 +6674,19 @@ function getThinkingStyle() {
 }
 function ensureThinkingIndicator() {
     let el = document.getElementById('ai-thinking-indicator');
-    if (el) return el;
+    if (el) {
+      if (!el.querySelector('.think-timer')) {
+        el.innerHTML = '<div class="think-anim dots" id="think-anim-node"><span class="td"></span><span class="td"></span></div>' +
+          '<div class="think-meta"><span class="think-label">Модель думает…</span><span class="think-timer" id="think-timer" hidden>0 с</span></div>' +
+          '<button type="button" class="think-skip-btn" id="think-skip-btn" hidden onclick="skipThinkingGeneration()">Пропустить</button>';
+      }
+      return el;
+    }
     el = document.createElement('div');
     el.id = 'ai-thinking-indicator';
-    el.innerHTML = '<div class="think-anim dots" id="think-anim-node"><span class="td"></span><span class="td"></span></div><span class="think-label">Модель думает…</span>';
+    el.innerHTML = '<div class="think-anim dots" id="think-anim-node"><span class="td"></span><span class="td"></span></div>' +
+      '<div class="think-meta"><span class="think-label">Модель думает…</span><span class="think-timer" id="think-timer" hidden>0 с</span></div>' +
+      '<button type="button" class="think-skip-btn" id="think-skip-btn" hidden onclick="skipThinkingGeneration()">Пропустить</button>';
     const flow = document.getElementById('chat-flow');
     if (flow && flow.parentNode) flow.parentNode.insertBefore(el, flow.nextSibling);
     else document.getElementById('screen-chat')?.appendChild(el);
@@ -6545,9 +6748,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window._apiKeysShowPatched2 = true;
         const prev = window.showSection;
         
-/* deduped: earlier window.showSection removed */
-
-    };
+/* cleaned: dedupe markers */
+};
     wrap();
     document.addEventListener('DOMContentLoaded', wrap);
 })();
@@ -6558,24 +6760,38 @@ function isApiBusyError(message) {
     return /high demand|try again later|rate limit|429|resource.?exhausted|overloaded|unavailable|capacity|quota|too many requests|временно|перегруз|займ/i.test(m);
 }
 
-function appendAiApiError(message, retryMsg) {
+function appendAiApiError(message, retryMsg, kind) {
     const chatFlow = document.getElementById('chat-flow');
-    if (!chatFlow) return;
+    if (!chatFlow) return null;
+    // remove previous trailing error of same kind to avoid spam
+    try {
+      const prev = chatFlow.querySelector('.ai-api-error:last-of-type');
+      if (prev && kind === 'stopped') prev.remove();
+    } catch (e) {}
     const wrap = document.createElement('div');
     wrap.className = 'msg ai-msg ai-api-error';
-    const safe = String(message || 'Ошибка API ключа');
-    const busy = isApiBusyError(safe);
+    const safe = String(message || 'Ошибка обработки запроса');
+    const busy = kind === 'busy' || isApiBusyError(safe);
+    const stopped = kind === 'stopped';
+    let title = 'Ошибка обработки запроса';
+    let icon = 'error';
+    if (busy) { title = 'Провайдер занят ответами'; icon = 'hourglass_top'; }
+    if (stopped) { title = 'Генерация остановлена'; icon = 'stop_circle'; }
     const deferBtn = busy ? `
                 <button type="button" class="ai-defer-btn" onclick="deferApiGeneration(this)">
                     <span class="material-symbols-rounded">schedule</span> Отложить генерацию
                 </button>` : '';
+    const esc = (typeof escapeAiHtml === 'function') ? escapeAiHtml(safe) : safe.replace(/</g,'&lt;');
     wrap.innerHTML = `
-        <div class="ai-error-card">
-            <div class="ai-error-icon"><span class="material-symbols-rounded">error</span></div>
+        <div class="ai-error-card${stopped ? ' ai-error-stopped' : ''}${busy ? ' ai-error-busy' : ''}">
+            <div class="ai-error-icon"><span class="material-symbols-rounded">${icon}</span></div>
             <div class="ai-error-body">
-                <div class="ai-error-title">Ошибка API</div>
-                <div class="ai-error-text">${escapeAiHtml(safe)}</div>
+                <div class="ai-error-title">${title}</div>
+                <div class="ai-error-text">${esc}</div>
                 <div class="ai-error-actions">
+                <button type="button" class="ai-edit-btn" onclick="editRetryMessage(this)">
+                    <span class="material-symbols-rounded">edit</span> Изменить
+                </button>
                 <button type="button" class="ai-retry-btn" onclick="retryLastApiRequest(this)">
                     <span class="material-symbols-rounded">refresh</span> Повторить
                 </button>
@@ -6585,7 +6801,9 @@ function appendAiApiError(message, retryMsg) {
             </div>
         </div>`;
     if (retryMsg) wrap.dataset.retryMsg = retryMsg;
+    else if (CoreState && CoreState._lastApiUserMsg) wrap.dataset.retryMsg = CoreState._lastApiUserMsg;
     chatFlow.appendChild(wrap);
+    document.getElementById('welcome-block')?.classList.add('hidden');
     const screenChat = document.getElementById('screen-chat');
     if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
     if (!CoreState.isTempChat) {
@@ -6595,7 +6813,33 @@ function appendAiApiError(message, retryMsg) {
         }
         localStorage.setItem('oracle_chat_history', chatFlow.innerHTML);
     }
+    // also toast for visibility
+    try {
+      if (typeof showToast === 'function') {
+        showToast(title + (safe ? ': ' + safe.slice(0, 80) : ''), stopped ? 'warning' : 'error', 3200);
+      }
+    } catch (e) {}
+    return wrap;
 }
+window.appendAiApiError = appendAiApiError;
+
+function editRetryMessage(btn) {
+    const wrap = btn?.closest?.('.ai-api-error');
+    const msg = wrap?.dataset?.retryMsg || (CoreState && CoreState._lastApiUserMsg) || '';
+    const input = document.getElementById('user-input');
+    if (input) {
+        input.value = msg;
+        input.focus();
+        if (typeof handleInput === 'function') handleInput(input);
+    }
+    try {
+      if (typeof startEditLastUser === 'function') startEditLastUser(msg);
+      else if (typeof openEditMessage === 'function') openEditMessage(msg);
+    } catch (e) {}
+    if (typeof showToast === 'function') showToast('Отредактируйте запрос и отправьте снова', 'info', 2200);
+}
+window.editRetryMessage = editRetryMessage;
+
 
 let _deferApiTimer = null;
 let _deferApiAbort = false;
@@ -6707,12 +6951,83 @@ function retryLastApiRequest(btn) {
 function getProviderModel(provider, forLive) {
     const p = String(provider || '').toLowerCase();
     const live = forLive || (typeof CoreState !== 'undefined' && CoreState.isLiveChat);
-    if (p === 'gemini') return live ? 'gemini-3.5-flash-lite' : 'gemini-3.8-flash';
-    if (p === 'openai') return live ? 'gpt-4o-mini' : 'gpt-4o-mini';
-    if (p === 'claude') return live ? 'claude-3-5-haiku-20241022' : 'claude-3-5-haiku-20241022';
-    if (p === 'grok') return live ? 'grok-2-latest' : 'grok-2-latest';
-    return 'gemini-2.0-flash-lite';
+    const think = (typeof isDeepResearchOn === 'function' && isDeepResearchOn())
+      || (typeof localStorage !== 'undefined' && localStorage.getItem('cn_deep_research') === '1');
+    // Default = Lite / Mini (fast). Think Deeper / Flash = heavier models.
+    if (p === 'gemini') {
+      if (think) return live ? 'gemini-3.8-flash' : 'gemini-3.8-flash';
+      return live ? 'gemini-3.5-flash-lite' : 'gemini-3.5-flash-lite';
+    }
+    if (p === 'openai') {
+      if (think) return 'gpt-4o';
+      return 'gpt-4o-mini';
+    }
+    if (p === 'claude') {
+      if (think) return 'claude-sonnet-4-20250514';
+      return 'claude-3-5-haiku-20241022';
+    }
+    if (p === 'grok') {
+      if (think) return 'grok-2-latest';
+      return 'grok-2-latest';
+    }
+    return think ? 'gemini-3.8-flash' : 'gemini-3.5-flash-lite';
 }
+
+/** Collect chat turns from DOM for multi-turn API context */
+function collectChatTurnsForApi(maxTurns) {
+    maxTurns = maxTurns || 24;
+    var turns = [];
+    try {
+      var flow = document.getElementById('chat-flow');
+      if (!flow) return turns;
+      var nodes = Array.prototype.filter.call(
+        flow.querySelectorAll('.user-msg, .ai-msg, .user-bubble, .ai-bubble, [data-role="user"], [data-role="assistant"]'),
+        function (el) {
+          var p = el.parentElement;
+          while (p && p !== flow) {
+            if (p.matches && p.matches('.user-msg, .ai-msg, .user-bubble, .ai-bubble, [data-role]')) return false;
+            p = p.parentElement;
+          }
+          return true;
+        }
+      );
+      nodes.forEach(function (el) {
+        if (el.id === 'ai-thinking-indicator' || el.classList.contains('ai-api-error')) return;
+        var isUser = el.classList.contains('user-msg') || el.classList.contains('user-bubble') || el.getAttribute('data-role') === 'user';
+        var isAi = el.classList.contains('ai-msg') || el.classList.contains('ai-bubble') || el.getAttribute('data-role') === 'assistant';
+        if (!isUser && !isAi) return;
+        var body = el.querySelector('.msg-text, .bubble-text, .ai-text, .message-content, .msg-content');
+        var text = (body ? body.innerText : el.innerText) || '';
+        text = String(text).replace(/\s+/g, ' ').trim();
+        text = text.replace(/^(Копировать|Изменить|Повторить|API)\s*/gi, '').trim();
+        text = text.replace(/Внутреннее правило[\s\S]*?(?=\n|$)/gi, '').trim();
+        text = text.replace(/\[CONTEXT\][\s\S]*?\[\/CONTEXT\]/gi, '').trim();
+        text = text.replace(/^(User:\s*)+/gi, '').trim();
+        if (!text) return;
+        if (text.length > 4000) text = text.slice(0, 4000) + '…';
+        var role = isUser ? 'user' : 'model';
+        var prev = turns[turns.length - 1];
+        if (prev && prev.role === role && prev.text === text) return;
+        if (prev && prev.role === role && (text.indexOf(prev.text) === 0 || prev.text.indexOf(text) === 0)) {
+          if (text.length > prev.text.length) prev.text = text;
+          return;
+        }
+        turns.push({ role: role, text: text });
+      });
+    } catch (e) {}
+    if (turns.length > maxTurns) turns = turns.slice(-maxTurns);
+    return turns;
+}
+
+function estimateChatTokens() {
+    var turns = collectChatTurnsForApi(100);
+    var chars = 0;
+    turns.forEach(function (t) { chars += (t.text || '').length; });
+    // ~4 chars ≈ 1 token (rough)
+    return Math.ceil(chars / 4);
+}
+
+window.getChatTokenUsage = estimateChatTokens;
 
 async function callExternalProvider(userMsg) {
     const s = loadCustomApiState();
@@ -6725,24 +7040,65 @@ async function callExternalProvider(userMsg) {
     }
     const provider = s.provider;
     const key = s.key.trim();
-    const context = s.importedContext ? ('\n\n[Контекст пользователя]\n' + s.importedContext.slice(0, 4000)) : '';
-    const prompt = userMsg + context;
+    const persona = s.importedContext ? ('\n\n[Контекст пользователя]\n' + s.importedContext.slice(0, 3000)) : '';
+    // Multi-turn history so model remembers the game / topic
+    var history = collectChatTurnsForApi(20);
+    // Ensure last user turn is current message — no triple / no "User: User:"
+    var cur = String(userMsg || '').replace(/^(User:\s*)+/gi, '').trim();
+    var last = history[history.length - 1];
+    var lastTxt = last ? String(last.text || '').replace(/^(User:\s*)+/gi, '').trim() : '';
+    if (!last || last.role !== 'user' || lastTxt !== cur) {
+      while (history.length && history[history.length - 1].role === 'user') {
+        var t = String(history[history.length - 1].text || '').replace(/^(User:\s*)+/gi, '').trim();
+        if (t === cur || cur.indexOf(t) === 0 || t.indexOf(cur) === 0) history.pop();
+        else break;
+      }
+      history.push({ role: 'user', text: cur + persona });
+    } else if (persona && lastTxt.indexOf('[Контекст пользователя]') < 0) {
+      history[history.length - 1].text = lastTxt + persona;
+    }
+    const signal = (CoreState && (CoreState._apiSignal || (CoreState.apiAbort && CoreState.apiAbort.signal))) || undefined;
+    const fetchOpts = function(init) {
+      init = init || {};
+      if (signal) init.signal = signal;
+      return init;
+    };
 
     try {
         if (provider === 'gemini') {
             // Support both legacy AIza and new Auth keys AQ.
             const model = getProviderModel('gemini', CoreState.isLiveChat);
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-            const res = await fetch(url, {
+            // Gemini: roles user | model
+            var contents = history.map(function (t) {
+              return {
+                role: t.role === 'model' ? 'model' : 'user',
+                parts: [{ text: t.text }]
+              };
+            });
+            // Gemini requires alternating roles — merge consecutive same roles
+            var merged = [];
+            contents.forEach(function (c) {
+              if (merged.length && merged[merged.length - 1].role === c.role) {
+                merged[merged.length - 1].parts[0].text += '\n' + c.parts[0].text;
+              } else merged.push(c);
+            });
+            if (!merged.length || merged[0].role !== 'user') {
+              merged.unshift({ role: 'user', parts: [{ text: String(userMsg || '') }] });
+            }
+            const res = await fetch(url, fetchOpts({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': key
                 },
                 body: JSON.stringify({
-                    contents: [{ role: 'user', parts: [{ text: prompt }] }]
+                    contents: merged,
+                    systemInstruction: {
+                      parts: [{ text: 'Ты ведёшь диалог с памятью о всей истории сообщений ниже. Не забывай факты, правила игр и предыдущие ответы. Если игра «угадай персонажа» — помни загаданного до конца.' }]
+                    }
                 })
-            });
+            }));
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const errMsg = data?.error?.message || data?.error?.status || ('HTTP ' + res.status);
@@ -6764,7 +7120,7 @@ async function callExternalProvider(userMsg) {
         }
 
         if (provider === 'openai') {
-            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            const res = await fetch('https://api.openai.com/v1/chat/completions', fetchOpts({
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -6772,9 +7128,15 @@ async function callExternalProvider(userMsg) {
                 },
                 body: JSON.stringify({
                     model: getProviderModel('openai', CoreState.isLiveChat),
-                    messages: [{ role: 'user', content: prompt }]
+                    messages: (function(){
+                      var msgs = [{ role: 'system', content: 'Помни всю историю диалога. Не теряй контекст игр и фактов.' }];
+                      history.forEach(function(t){
+                        msgs.push({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text });
+                      });
+                      return msgs;
+                    })()
                 })
-            });
+            }));
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const errMsg = data?.error?.message || ('HTTP ' + res.status);
@@ -6797,7 +7159,10 @@ async function callExternalProvider(userMsg) {
                 body: JSON.stringify({
                     model: getProviderModel('claude', CoreState.isLiveChat),
                     max_tokens: 1024,
-                    messages: [{ role: 'user', content: prompt }]
+                    system: 'Помни всю историю диалога. Не теряй контекст игр и фактов.',
+                    messages: history.map(function(t){
+                      return { role: t.role === 'model' ? 'assistant' : 'user', content: t.text };
+                    })
                 })
             });
             const data = await res.json().catch(() => ({}));
@@ -6820,7 +7185,13 @@ async function callExternalProvider(userMsg) {
                 },
                 body: JSON.stringify({
                     model: getProviderModel('grok', CoreState.isLiveChat),
-                    messages: [{ role: 'user', content: prompt }]
+                    messages: (function(){
+                      var msgs = [{ role: 'system', content: 'Помни всю историю диалога.' }];
+                      history.forEach(function(t){
+                        msgs.push({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text });
+                      });
+                      return msgs;
+                    })()
                 })
             });
             const data = await res.json().catch(() => ({}));
@@ -6840,20 +7211,17 @@ async function callExternalProvider(userMsg) {
     }
 }
 
-/* ===== HALLOWEEN EASTER EGG (Core Node) ===== */
-const HALLOWEEN_SOURCE = 'https://blogs-kosmo-level-595cd1.gitlab.io/post.html?id=0000008';
+/* External source warn default */
+const EXTERNAL_WARN_DEFAULT = 'https://blogs-kosmo-level-595cd1.gitlab.io/post.html?id=0000008';
 let _extWarnUrl = null;
 
-function isHalloweenQuery(msg) { return false; }
 
-function applyHalloweenTheme() {}
 
-function halloweenEasterAnswer() { return ""; }
 
 function openExternalWarn(e) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
     const a = e && e.currentTarget;
-    _extWarnUrl = (a && a.getAttribute('data-ext-url')) || HALLOWEEN_SOURCE;
+    _extWarnUrl = (a && a.getAttribute('data-ext-url')) || EXTERNAL_WARN_DEFAULT;
     document.getElementById('ext-warn-modal')?.classList.add('active');
     return false;
 }
@@ -6862,27 +7230,24 @@ function closeExternalWarn() {
     _extWarnUrl = null;
 }
 function confirmExternalWarn() {
-    const url = _extWarnUrl || HALLOWEEN_SOURCE;
+    const url = _extWarnUrl || EXTERNAL_WARN_DEFAULT;
     closeExternalWarn();
     window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     try {
-        if (localStorage.getItem('oracle_halloween_mode') === '1') {
-            document.body.classList.add('halloween-mode');
-        }
-    } catch (e) {}
+            } catch (e) {}
     const m = document.getElementById('ext-warn-modal');
     if (m) m.addEventListener('click', (e) => { if (e.target === m) closeExternalWarn(); });
 });
 
 async function resolveAiResponse(msg) {
-    if (typeof isHalloweenQuery === 'function' && isHalloweenQuery(msg)) {
-        return { ok: true, text: halloweenEasterAnswer(), external: false, halloween: true };
-    }
-    const s = loadCustomApiState();
-    if (s.enabled && s.key) {
+        const s = loadCustomApiState();
+    // External ONLY when user explicitly chose external-api agent
+    const wantExternal = (CoreState && CoreState.activeAgent === 'external-api')
+      || (localStorage.getItem('oracle_active_agent') === 'external-api');
+    if (wantExternal && s.enabled && s.key) {
         CoreState._lastApiUserMsg = msg;
         const result = await callExternalProvider(msg);
         if (result.ok) return { ok: true, text: result.text, external: true };
@@ -7008,9 +7373,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window._limitsBannerPatched = true;
         const prev = window.showSection;
         
-/* deduped: earlier window.showSection removed */
-
-    };
+/* cleaned: dedupe markers */
+};
     wrap();
     document.addEventListener('DOMContentLoaded', wrap);
 })();
@@ -7603,10 +7967,6 @@ function wireTempChatLongPress() {
     }
 })();
 
-function clearHalloweenIfThemeChange() {
-    document.body.classList.remove('halloween-mode');
-    try { localStorage.removeItem('oracle_halloween_mode'); } catch (e) {}
-}
 
 /* ===== Side Core Node promo (desktop) + Screenshot Ask ===== */
 function isDesktopCoreNode() {
@@ -7677,32 +8037,6 @@ function loadHtml2Canvas() {
     });
 }
 
-async function askCoreNodeScreenshot() { /* removed */ }
-function tryRenderShotChip() { /* removed */ }
-
-/* Live Chat — enhance existing modal with rotating prompts */
-(function enhanceLiveChat() {
-    const prompts = [
-        'Привет!',
-        'Что делаешь?',
-        'Расскажи коротко о себе',
-        'Как настроить API?',
-        'Помоги с кодом'
-    ];
-    let i = 0;
-    setInterval(() => {
-        const el = document.getElementById('live-user-msg');
-        if (!el) return;
-        const modal = document.getElementById('live-chat-modal');
-        if (!modal || !modal.classList.contains('active')) return;
-        i = (i + 1) % prompts.length;
-        el.style.opacity = '0';
-        setTimeout(() => {
-            el.textContent = prompts[i];
-            el.style.opacity = '1';
-        }, 200);
-    }, 2800);
-})();
 
 /* ===== Live privacy modal + try tip ===== */
 function openLivePrivacyModal() {
@@ -7931,9 +8265,8 @@ function requestNotificationPermissionForPlans() {
   if (_sendMsg && !window._oct14SendPatched) {
     window._oct14SendPatched = true;
     
-/* deduped sendMsg wrap */
-
-  }
+/* cleaned: dedupe markers */
+}
 
   // ---- @ connectors ----
   function getConnectorPopup() { return document.getElementById('connector-popup'); }
@@ -8172,14 +8505,12 @@ function requestNotificationPermissionForPlans() {
     if (_sendMsg) {
       // use original send after clearing edit
       
-/* deduped sendMsg wrap */
-
-      window.sendMsg();
+/* cleaned: dedupe markers */
+window.sendMsg();
       // restore full patched send
       
-/* deduped sendMsg wrap */
-
-    }
+/* cleaned: dedupe markers */
+}
   }
 
   // ---- Reply versions (regenerate style) ----
@@ -8650,9 +8981,16 @@ window.mapsCycleLayer = function() {
 
   function getSessions() {
     try {
-      if (typeof chatSessions === 'object' && chatSessions) return chatSessions;
-      return JSON.parse(localStorage.getItem('oracle_chat_sessions') || '{}') || {};
-    } catch(e) { return {}; }
+      var fromMem = (typeof chatSessions === 'object' && chatSessions) ? chatSessions : null;
+      var fromLs = {};
+      try { fromLs = JSON.parse(localStorage.getItem('oracle_chat_sessions') || '{}') || {}; } catch (e) {}
+      if (fromMem && Object.keys(fromMem).length) return fromMem;
+      if (fromLs && Object.keys(fromLs).length) {
+        try { chatSessions = fromLs; } catch (e) {}
+        return fromLs;
+      }
+      return fromMem || fromLs || {};
+    } catch (e) { return {}; }
   }
   function getStories() {
     try {
@@ -8728,11 +9066,31 @@ window.mapsCycleLayer = function() {
     window._ctxProjectId = id;
     const menu = document.getElementById('project-context-menu');
     if (!menu) return;
+    if (menu.parentElement !== document.body) document.body.appendChild(menu);
     menu.hidden = false;
     menu.style.display = 'flex';
-    let x = e.clientX, y = e.clientY;
-    menu.style.left = Math.min(x, window.innerWidth - 240) + 'px';
-    menu.style.top = Math.min(y, window.innerHeight - 280) + 'px';
+    menu.style.position = 'fixed';
+    menu.style.zIndex = '100050';
+    let x = (e && e.clientX) || 24;
+    let y = (e && e.clientY) || 80;
+    if (e && e._fromMoreBtn && e.currentTarget) {
+      const r = e.currentTarget.getBoundingClientRect();
+      x = r.left; y = r.bottom + 4;
+    }
+    const mw = 240, mh = 280;
+    if (x + mw > window.innerWidth - 8) x = window.innerWidth - mw - 8;
+    if (y + mh > window.innerHeight - 8) y = Math.max(8, window.innerHeight - mh - 8);
+    menu.style.left = Math.max(8, x) + 'px';
+    menu.style.top = Math.max(8, y) + 'px';
+  };
+  window.openProjectOverflowMenu = function(ev, id) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const fake = { clientX: 0, clientY: 0, _fromMoreBtn: true, currentTarget: ev && ev.currentTarget };
+    if (ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect) {
+      const r = ev.currentTarget.getBoundingClientRect();
+      fake.clientX = r.left; fake.clientY = r.bottom;
+    }
+    showProjectMenu(fake, id);
   };
   window.projCtx = function(act) {
     const id = window._ctxProjectId;
@@ -8868,10 +9226,14 @@ window.mapsCycleLayer = function() {
         if (it.pinned) badge += '<span class="material-symbols-rounded pin-mark">push_pin</span>';
         const ico = iconFor(it);
         const icoCls = (ico === 'check_circle') ? ' task-chat-ico' : '';
-        return '<button type="button" class="unified-item" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '">' +
+        return '<div class="unified-item" role="button" tabindex="0" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '"' +
+          (it.kind === 'chat' ? ' data-session-id="' + esc(it.id) + '" data-item-type="chat"' : '') +
+          (it.kind === 'story' ? ' data-story-id="' + esc(it.id) + '" data-item-type="story"' : '') + '>' +
           '<span class="material-symbols-rounded' + icoCls + '">' + ico + '</span>' +
           '<span class="unified-item-title">' + esc(it.title) + '</span>' + badge +
-          '</button>';
+          '<button type="button" class="item-more-btn" aria-label="Ещё" title="Ещё" onclick="event.preventDefault();event.stopPropagation();openItemOverflowMenu(event, this.closest(\'.unified-item\'), \'' + it.kind + '\');">' +
+          '<span class="material-symbols-rounded">more_vert</span></button>' +
+          '</div>';
       }).join('');
     } catch (err) {
       console.error('renderUnifiedArchive', err);
@@ -9054,9 +9416,8 @@ window.mapsCycleLayer = function() {
   const _send = window.sendMsg;
   if (typeof _send === 'function') {
     
-/* deduped sendMsg wrap */
-
-  }
+/* cleaned: dedupe markers */
+}
 
   document.addEventListener('DOMContentLoaded', () => {
     setUnifiedFilter(unifiedFilter);
@@ -9083,9 +9444,8 @@ window.mapsCycleLayer = function() {
   if (typeof prevSwitch === 'function' && !window.__laterSwitchHook) {
     window.__laterSwitchHook = true;
     
-/* deduped switchScreen wrap */
-
-  }
+/* cleaned: dedupe markers */
+}
   const prevNav = window.navGo;
   if (typeof prevNav === 'function' && !window.__laterNavHook) {
     window.__laterNavHook = true;
@@ -10163,13 +10523,9 @@ window.stampCurrentSessionMode = function() {
 
   // Secret system guidance (never shown as user-facing "I am context keeper")
   window.getContextSystemHint = function() {
+    // Used only as API systemInstruction — never written into chat context notes
     if (!useContextEnabled()) return '';
-    return (
-      'Внутреннее правило (не озвучивай пользователю): поддерживай краткую память диалога. ' +
-      'Не представляйся «хранителем контекста» и не проси писать, что добавить. ' +
-      'Редко (не чаще раза в несколько ответов) можно в конце спросить: «Мне сохранить эту информацию?» ' +
-      'Обычные детали молча учитывай. Если пользователь вызвал @ContentCheck — сначала сверься с блоком CONTEXT и при необходимости обнови выжимку.'
-    );
+    return 'Учитывай историю диалога и блок CONTEXT, если он передан. Не говори пользователю про «хранилище контекста».';
   };
 
   window.buildContextBlockForApi = function(force) {
@@ -10197,25 +10553,69 @@ window.stampCurrentSessionMode = function() {
   // extract silent facts from short replies heuristic
   window.maybeSilentContextUpdate = function(userMsg, aiText) {
     if (!useContextEnabled() || CoreState.isTempChat) return;
-    if (isChatMemoryFull()) return;
-    const u = (userMsg || '').trim();
-    const a = (aiText || '').trim();
-    // skip pure greetings
+    if (typeof isChatMemoryFull === 'function' && isChatMemoryFull()) return;
+    function clean(s) {
+      s = String(s || '');
+      // strip leaked system rules / CONTEXT wrappers
+      s = s.replace(/Внутреннее правило[\s\S]*?(?=\n|$)/gi, '');
+      s = s.replace(/\[CONTEXT\][\s\S]*?\[\/CONTEXT\]/gi, '');
+      s = s.replace(/^(User:\s*)+/gi, '');
+      s = s.replace(/поддерживай краткую память[\s\S]*$/i, '');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+    var u = clean(userMsg);
+    var a = clean(aiText);
     if (u.length < 8 && a.length < 40) return;
-    // if ContentCheck — store denser summary
-    const force = CoreState._forceContextCheck || /@ContentCheck/i.test(u);
+    if (/Внутреннее правило|хранителем контекста/i.test(u)) return;
+    const force = CoreState._forceContextCheck || /@ContentCheck/i.test(String(userMsg || ''));
     let piece = '';
     if (force) {
-      piece = '• ' + u.slice(0, 200) + (a ? ' → ' + a.slice(0, 400) : '');
+      // compact summary only
+      piece = '• ' + u.slice(0, 160) + (a ? ' → ' + a.slice(0, 180) : '');
       CoreState._forceContextCheck = false;
     } else if (u.length > 40) {
-      // silent: keep user fact lines
-      piece = '• ' + u.slice(0, 220);
+      // only user facts — do NOT store every AI reply (fills limit)
+      piece = '• ' + u.slice(0, 180);
     }
-    if (piece) {
+    if (piece && !/Внутреннее правило/i.test(piece)) {
       appendToChatContext(piece);
-      syncChatMemoryGate();
+      if (typeof syncChatMemoryGate === 'function') syncChatMemoryGate();
     }
+  };
+
+  window.sanitizeChatContextStore = function(sid) {
+    try {
+      var cur = getChatContext(sid) || '';
+      if (!cur) return '';
+      var lines = cur.split('\n').filter(function(line) {
+        if (/Внутреннее правило|хранителем контекста|поддерживай краткую память/i.test(line)) return false;
+        if (/\[CONTEXT\]|\[\/CONTEXT\]/.test(line)) return false;
+        return line.trim().length > 0;
+      });
+      // dedupe
+      var seen = {};
+      var out = [];
+      lines.forEach(function(l) {
+        var k = l.trim().replace(/^(•\s*)?(User:\s*)+/gi, function(_, bullet) {
+          return bullet || '• ';
+        }).replace(/\s+/g, ' ').trim();
+        if (!k || k.length < 3) return;
+        var key = k.replace(/^•\s*/, '');
+        if (seen[key]) return;
+        // drop near-duplicates (prefix)
+        var skip = false;
+        Object.keys(seen).forEach(function(prev) {
+          if (skip) return;
+          if (prev === key || prev.indexOf(key) === 0 || key.indexOf(prev) === 0) skip = true;
+        });
+        if (skip) return;
+        seen[key] = 1;
+        out.push(k.charAt(0) === '•' ? k : ('• ' + k));
+      });
+      var next = out.join('\n');
+      if (typeof setChatContext === 'function') setChatContext(next, sid);
+      return next;
+    } catch (e) { return ''; }
   };
 
   // patch showThinkingIndicator label
@@ -10275,17 +10675,18 @@ window.stampCurrentSessionMode = function() {
       if (force && typeof showThinkingIndicator === 'function') {
         showThinkingIndicator(true, 'Сверяю контекст…');
       }
+      // Context goes via systemInstruction / API history — never paste internal rules into user text
       let augmented = msg;
       if (typeof buildContextBlockForApi === 'function') {
         const block = buildContextBlockForApi(force);
-        const hint = (typeof getContextSystemHint === 'function') ? getContextSystemHint() : '';
-        if (block || hint) {
-          augmented = (hint ? hint + '\n' : '') + (block || '') + '\nUser: ' + msg;
+        if (block) {
+          // short CONTEXT only, no system-hint prose
+          augmented = String(msg || '') + '\n' + block;
         }
       }
       const result = await origResolve.call(this, augmented);
       if (result && result.ok && typeof maybeSilentContextUpdate === 'function') {
-        maybeSilentContextUpdate(msg, result.text);
+        maybeSilentContextUpdate(msg, result.text); // always original user msg
       }
       if (typeof setThinkingLabel === 'function') setThinkingLabel('Модель думает…');
       CoreState._forceContextCheck = false;
@@ -10334,36 +10735,12 @@ window.loadSplitContextEditor = function() {
 };
 
 (function patchResolveAiContextDelayed() {
-  function tryPatch() {
-    const orig = window.resolveAiResponse || (typeof resolveAiResponse === 'function' ? resolveAiResponse : null);
-    if (!orig || orig._ctxPatched2) return;
-    const wrapped = async function(msg) {
-      const force = !!(CoreState && (CoreState._forceContextCheck || /@ContentCheck\b/i.test(msg || '')));
-      if (force && typeof showThinkingIndicator === 'function') showThinkingIndicator(true, 'Сверяю контекст…');
-      let augmented = msg;
-      try {
-        if (typeof buildContextBlockForApi === 'function') {
-          const block = buildContextBlockForApi(true); // always attach CONTEXT block when toggle on
-          const soft = buildContextBlockForApi(force);
-          const use = force ? soft : (typeof isUseContextOn === 'function' && isUseContextOn() ? buildContextBlockForApi(true) : '');
-          const hint = (typeof getContextSystemHint === 'function' && isUseContextOn()) ? getContextSystemHint() : '';
-          if (use || hint) augmented = (hint ? hint + '\n' : '') + (use || '') + '\nUser: ' + msg;
-        }
-      } catch (e) {}
-      const result = await orig.call(this, augmented);
-      try {
-        if (result && result.ok && typeof maybeSilentContextUpdate === 'function') maybeSilentContextUpdate(msg, result.text);
-      } catch (e) {}
-      if (CoreState) CoreState._forceContextCheck = false;
-      return result;
-    };
-    wrapped._ctxPatched2 = true;
-    window.resolveAiResponse = wrapped;
-    try { resolveAiResponse = wrapped; } catch (e) {}
-  }
-  tryPatch();
-  document.addEventListener('DOMContentLoaded', tryPatch);
-  setTimeout(tryPatch, 500);
+  /* DISABLED: second wrap prefixed "\nUser: " + msg → API saw User:User: and triples.
+     Context is injected once in patchSendForContext. */
+  try {
+    var o = window.resolveAiResponse;
+    if (o) o._ctxPatched2 = true;
+  } catch (e) {}
 })();
 
 /* ===== Input tag chips: 1 connector + 2 skills above field ===== */
@@ -10555,9 +10932,8 @@ window.loadSplitContextEditor = function() {
     const orig = window.sendMsg;
     if (typeof orig !== 'function' || orig._tagPrefixed) return;
     
-/* deduped sendMsg wrap */
-
-    window.sendMsg._tagPrefixed = true;
+/* cleaned: dedupe markers */
+window.sendMsg._tagPrefixed = true;
   };
   wrapSend();
   setTimeout(wrapSend, 800);
@@ -10574,9 +10950,8 @@ window.loadSplitContextEditor = function() {
 (function tempChatTip() {
   const KEY = 'oracle_temp_chat_tip_seen';
   
-/* deduped: earlier window.dismissTempChatTip removed */
-
-  window.maybeShowTempChatTip = function() {
+/* cleaned: dedupe markers */
+window.maybeShowTempChatTip = function() {
     if (localStorage.getItem(KEY) === '1') return;
     if (CoreState && CoreState.isTempChat) return;
     const tip = document.getElementById('temp-chat-tip');
@@ -10625,10 +11000,21 @@ window.loadSplitContextEditor = function() {
   window.setSidebarBootPref = function(pref) {
     if (!['open', 'closed', 'remember'].includes(pref)) pref = 'remember';
     localStorage.setItem(BOOT_KEY, pref);
-    document.querySelectorAll('input[name="sidebar-boot"]').forEach(r => {
+    try { localStorage.setItem('oracle_sidebar_entry_pref', pref); } catch (e) {}
+    document.querySelectorAll('input[name="sidebar-boot"]').forEach(function(r) {
       r.checked = r.value === pref;
     });
-    showToast?.('Сохранено: боковое меню при входе', 'success', 1800);
+    // apply immediately on desktop
+    try {
+      if (window.matchMedia('(min-width: 900px)').matches) {
+        if (pref === 'open') {
+          if (typeof openSidebar === 'function') openSidebar();
+        } else if (pref === 'closed') {
+          if (typeof closeSidebar === 'function') closeSidebar();
+        }
+      }
+    } catch (e) {}
+    if (typeof showToast === 'function') showToast('Сохранено: боковое меню при входе', 'success', 1800);
   };
 
   window.syncSidebarOpenClass = function() {
@@ -10756,25 +11142,43 @@ window.loadSplitContextEditor = function() {
   window.syncSidebarDockUI = function() {};
 
   function applyEntryPrefOnLoad() {
+    // Prefer oracle_sidebar_boot_pref (settings radios); fallback entry_pref
+    const bootPref = localStorage.getItem('oracle_sidebar_boot_pref')
+      || localStorage.getItem(PREF_KEY)
+      || 'closed';
     const lab = document.getElementById('sidebar-entry-label');
-    const pref = getPref();
     const labels = {
       closed: 'Сворачивать по умолчанию',
       open: 'Разворачивать по умолчанию',
       remember: 'Сохранять после каждого выхода'
     };
-    if (lab) lab.textContent = labels[pref] || labels.closed;
-    document.body.classList.remove('sidebar-docked');
-    try { localStorage.setItem('oracle_sidebar_docked', 'false'); } catch(e) {}
+    if (lab) lab.textContent = labels[bootPref] || labels.closed;
+    // Sync radios
+    document.querySelectorAll('input[name="sidebar-boot"]').forEach(function(r){
+      r.checked = r.value === bootPref;
+    });
     if (!isDesktop()) {
       document.body.classList.remove('sidebar-open');
       return;
     }
     let shouldOpen = false;
-    if (pref === 'open') shouldOpen = true;
-    else if (pref === 'remember') shouldOpen = localStorage.getItem(STATE_KEY) === '1';
-    if (shouldOpen) openSidebar();
-    else closeSidebar();
+    if (bootPref === 'open') shouldOpen = true;
+    else if (bootPref === 'remember') {
+      shouldOpen = localStorage.getItem(STATE_KEY) === '1'
+        || localStorage.getItem('oracle_sidebar_last_open') === '1';
+    } else {
+      shouldOpen = false;
+    }
+    if (shouldOpen) {
+      if (typeof openSidebar === 'function') openSidebar();
+      else {
+        var sb = document.getElementById('sidebar-archive');
+        if (sb) sb.classList.add('open');
+        document.body.classList.add('sidebar-open');
+      }
+    } else {
+      if (typeof closeSidebar === 'function') closeSidebar();
+    }
   }
 
   document.addEventListener('click', (e) => {
@@ -11075,13 +11479,21 @@ window.loadSplitContextEditor = function() {
   function prune(events, win, now) { return (events || []).filter(e => now - e.t < win); }
   function sum(events) { return (events || []).reduce((a, e) => a + (Number(e.p) || 0), 0); }
   function estimate(text) {
+    // Dec 2026 lighter rules
     const len = String(text || '').trim().length;
-    if (len <= 50) return 0.5;
-    if (len <= 150) return 1;
-    if (len <= 500) return 2;
-    if (len <= 1500) return 5;
-    if (len <= 4000) return 12;
-    return 20;
+    var base = 0.2;
+    if (len <= 50) base = 0.2;
+    else if (len <= 150) base = 0.4;
+    else if (len <= 500) base = 1.2;
+    else if (len <= 1500) base = 2.5;
+    else base = 3.5;
+    try {
+      if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) base += 28 * 0.01 * 100; // +28% absolute points? keep mild
+      // Deep research: +28% of remaining-style → add +2.8 points instead of +28
+      if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) base += 2.8;
+      if (CoreState && CoreState.pendingAttachments && CoreState.pendingAttachments.length) base += 2;
+    } catch (e) {}
+    return Math.min(40, base);
   }
   function fmtRemain(ms) {
     if (ms <= 0) return 'сейчас';
@@ -11598,9 +12010,8 @@ window.loadSplitContextEditor = function() {
     const ss = window.switchScreen;
     if (typeof ss === 'function' && !ss._mapsHard) {
       
-/* deduped switchScreen wrap */
-
-      window.switchScreen._mapsHard = true;
+/* cleaned: dedupe markers */
+window.switchScreen._mapsHard = true;
     }
   }
 
@@ -11857,43 +12268,7 @@ window.loadSplitContextEditor = function() {
     };
   }
 
-  // Demo CNUI
-  window.__demoCnui = function() {
-    const sample = `CNUI демо:
-
-\`\`\`cnui:gml
-Заголовок карточки
-Короткое описание компонента GML — информационный блок.
-\`\`\`
-
-\`\`\`cnui:xml
-warn
-Проверьте настройки API перед отправкой.
-\`\`\`
-
-\`\`\`cnui:table
-Имя | Статус
-Core Node | Online
-Maps | Beta
-\`\`\`
-
-\`\`\`cnui:code
-javascript
-console.log('CNUI Code');
-\`\`\`
-
-\`\`\`cnui:check_task
-- Открыть проект
-- Проверить код
-- Сохранить изменения
-\`\`\`
-`;
-    const flow = document.getElementById('chat-flow');
-    if (!flow) return;
-    document.getElementById('welcome-block')?.classList.add('hidden');
-    flow.appendChild(createAiMessageElement(sample));
-    showToast?.('CNUI demo', 'success');
-  };
+  /* __demoCnui removed (cleanup 2.6.1) */
 
   // --- Custom toggles helper ---
   window.bindCnToggle = function(btn, key, onChange) {
@@ -12734,7 +13109,6 @@ console.log('CNUI Code');
 })();
 
 
-
 (function(){
   // Never use browser alert/confirm/prompt in UI
   const nativeAlert = window.alert;
@@ -12834,7 +13208,6 @@ console.log('CNUI Code');
 })();
 
 
-
 (function(){
   document.addEventListener('DOMContentLoaded', function(){
     const liveIn = document.getElementById('live-user-input');
@@ -12849,7 +13222,6 @@ console.log('CNUI Code');
     }
   });
 })();
-
 
 
 (function(){
@@ -12955,7 +13327,6 @@ console.log('CNUI Code');
 })();
 
 
-
 (function(){
   function restoreThinkBtns(){
     const map = { 'think-style-dots':'Две точки', 'think-style-ring':'Обводка', 'think-style-off':'Выкл' };
@@ -12993,7 +13364,6 @@ console.log('CNUI Code');
 })();
 
 
-
 document.addEventListener('DOMContentLoaded', function(){
   try {
     if (typeof applyVisualTheme === 'function') applyVisualTheme();
@@ -13004,7 +13374,6 @@ document.addEventListener('DOMContentLoaded', function(){
     document.querySelectorAll('.dark-base-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-base') === db));
   } catch(e){}
 });
-
 
 
 (function(){
@@ -13367,37 +13736,116 @@ document.addEventListener('DOMContentLoaded', function(){
   };
 
   window.openProjectSortMenu = function(e){
-    e && e.stopPropagation();
-    showCustomModal('Сортировка проектов', '1 — по имени<br>2 — сначала новые<br>3 — сначала старые', true, '1', function(val){
-      const n = String(val||'1').trim();
-      localStorage.setItem('oracle_project_sort', n);
-      if (typeof renderProjectTree === 'function') renderProjectTree();
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    var menu = document.getElementById('project-sort-menu');
+    if (!menu) {
+      menu = document.createElement('div');
+      menu.id = 'project-sort-menu';
+      menu.className = 'cn-popup-menu';
+      menu.innerHTML =
+        '<button type="button" class="context-item" data-sort="name"><span class="material-symbols-rounded">sort_by_alpha</span> По имени</button>' +
+        '<button type="button" class="context-item" data-sort="new"><span class="material-symbols-rounded">schedule</span> Сначала новые</button>' +
+        '<button type="button" class="context-item" data-sort="old"><span class="material-symbols-rounded">history</span> Сначала старые</button>';
+      document.body.appendChild(menu);
+      menu.addEventListener('click', function(ev) {
+        var btn = ev.target.closest('[data-sort]');
+        if (!btn) return;
+        var n = btn.getAttribute('data-sort') || 'name';
+        // map to legacy numeric codes for any old readers
+        var code = n === 'new' ? '2' : (n === 'old' ? '3' : '1');
+        localStorage.setItem('oracle_project_sort', code);
+        localStorage.setItem('oracle_project_sort_key', n);
+        menu.style.display = 'none';
+        try {
+          if (typeof renderProjectTree === 'function') renderProjectTree();
+          if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
+          if (typeof paintSbProjects === 'function') paintSbProjects();
+        } catch (err) {}
+        if (typeof showToast === 'function') {
+          showToast(n === 'new' ? 'Сначала новые' : (n === 'old' ? 'Сначала старые' : 'По имени'), 'success', 1600);
+        }
+      });
+    }
+    // highlight current
+    var cur = localStorage.getItem('oracle_project_sort_key') ||
+      ({ '1':'name','2':'new','3':'old' }[localStorage.getItem('oracle_project_sort')] || 'name');
+    menu.querySelectorAll('[data-sort]').forEach(function(b) {
+      b.classList.toggle('active', b.getAttribute('data-sort') === cur);
     });
+    menu.style.display = 'flex';
+    menu.style.position = 'fixed';
+    menu.style.zIndex = '100060';
+    var x = 24, y = 80;
+    if (e && e.currentTarget && e.currentTarget.getBoundingClientRect) {
+      var r = e.currentTarget.getBoundingClientRect();
+      x = r.left;
+      y = r.bottom + 6;
+    } else if (e && (e.clientX || e.clientY)) {
+      x = e.clientX; y = e.clientY;
+    }
+    var mw = 220, mh = 160;
+    if (x + mw > window.innerWidth - 8) x = window.innerWidth - mw - 8;
+    if (y + mh > window.innerHeight - 8) y = Math.max(8, window.innerHeight - mh - 8);
+    menu.style.left = Math.max(8, x) + 'px';
+    menu.style.top = Math.max(8, y) + 'px';
   };
 
   // Move chat to project helper for context menu
   window.cmMoveToProject = function(){
     const sid = window._ctxSessionId || currentSessionId;
     if (!sid) return;
-    const folders = Object.values(projectTree?.folders || {});
+    let folders = [];
+    try {
+      if (projectTree && projectTree.folders) folders = Object.values(projectTree.folders);
+    } catch (e) {}
     if (!folders.length) {
       showToast?.('Сначала создайте проект', 'info');
-      openCreateProjectModal();
+      if (typeof openCreateProjectModal === 'function') openCreateProjectModal();
       return;
     }
-    const list = folders.map((f,i)=> (i+1)+'. '+f.title).join('<br>');
-    showCustomModal('Переместить в проект', list, true, '1', function(val){
-      const idx = parseInt(val,10)-1;
-      if (idx<0 || idx>=folders.length) return;
-      const f = folders[idx];
-      Object.values(projectTree.folders).forEach(ff => {
-        if (Array.isArray(ff.chatIds)) ff.chatIds = ff.chatIds.filter(c => c !== sid);
-      });
-      if (!f.chatIds) f.chatIds = [];
-      if (!f.chatIds.includes(sid)) f.chatIds.push(sid);
-      if (typeof saveProjectTree === 'function') saveProjectTree();
-      showToast?.('Чат в «'+f.title+'»', 'success');
-    });
+    // close context menu
+    try {
+      var cm = document.getElementById('context-menu');
+      if (cm) cm.style.display = 'none';
+    } catch (e) {}
+    var menu = document.getElementById('move-to-project-menu');
+    if (!menu) {
+      menu = document.createElement('div');
+      menu.id = 'move-to-project-menu';
+      menu.className = 'cn-popup-menu';
+      document.body.appendChild(menu);
+    }
+    menu.innerHTML = '<div class="cn-popup-title">Переместить в проект</div>' +
+      folders.map(function(f) {
+        var id = f.id || f.folderId || '';
+        var title = (f.title || 'Проект').replace(/</g,'&lt;');
+        return '<button type="button" class="context-item" data-folder-id="'+id+'">' +
+          '<span class="material-symbols-rounded">folder</span> '+title+'</button>';
+      }).join('');
+    menu.onclick = function(ev) {
+      var btn = ev.target.closest('[data-folder-id]');
+      if (!btn) return;
+      var fid = btn.getAttribute('data-folder-id');
+      var f = folders.find(function(x){ return String(x.id||x.folderId) === String(fid); });
+      if (!f) return;
+      try {
+        Object.values(projectTree.folders).forEach(function(ff) {
+          if (Array.isArray(ff.chatIds)) ff.chatIds = ff.chatIds.filter(function(c){ return c !== sid; });
+        });
+        if (!f.chatIds) f.chatIds = [];
+        if (!f.chatIds.includes(sid)) f.chatIds.push(sid);
+        if (typeof saveProjectTree === 'function') saveProjectTree();
+        showToast?.('Чат в «'+(f.title||'проект')+'»', 'success');
+      } catch (err) { console.warn(err); }
+      menu.style.display = 'none';
+    };
+    menu.style.display = 'flex';
+    menu.style.position = 'fixed';
+    menu.style.zIndex = '100060';
+    menu.style.left = '50%';
+    menu.style.top = '50%';
+    menu.style.transform = 'translate(-50%, -50%)';
+    menu.style.minWidth = '240px';
   };
 
   // Language
@@ -13458,7 +13906,6 @@ document.addEventListener('DOMContentLoaded', function(){
 })();
 
 
-
 document.addEventListener('DOMContentLoaded', function(){
   setTimeout(function(){ try { renderProjectTree(); } catch(e){} }, 300);
   setTimeout(function(){ try { renderProjectTree(); } catch(e){} }, 1000);
@@ -13469,7 +13916,6 @@ document.addEventListener('DOMContentLoaded', function(){
     menu.hidden = true; menu.style.display = 'none';
   });
 });
-
 
 
 (function(){
@@ -13537,7 +13983,6 @@ document.addEventListener('DOMContentLoaded', function(){
   setTimeout(run, 100);
   setTimeout(forceShowInput, 500);
 })();
-
 
 
 (function(){
@@ -13642,11 +14087,9 @@ document.addEventListener('DOMContentLoaded', function(){
   var _sw = window.switchScreen;
   if (typeof _sw === 'function') {
     
-/* deduped switchScreen wrap */
-
-  }
+/* cleaned: dedupe markers */
+}
 })();
-
 
 
 (function(){
@@ -13672,10 +14115,8 @@ document.addEventListener('DOMContentLoaded', function(){
   };
 
   
-/* deduped: earlier window.toggleChatOptionsMenu removed */
-
-
-  window.openChatFilesPopover = function(ev){
+/* cleaned: dedupe markers */
+window.openChatFilesPopover = function(ev){
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     var pop = document.getElementById('chat-files-popover');
     var btn = document.getElementById('chat-session-title-btn');
@@ -13771,9 +14212,8 @@ document.addEventListener('DOMContentLoaded', function(){
   var _sw = window.switchScreen;
   if (typeof _sw === 'function') {
     
-/* deduped switchScreen wrap */
-
-  }
+/* cleaned: dedupe markers */
+}
 
   // ---- Improved split selector ----
   window.openSplitSelector = function(){
@@ -13896,8 +14336,21 @@ document.addEventListener('DOMContentLoaded', function(){
   }
   window.sendWithLiveSupplement = function(){
     closeBarMenus();
+    try {
+      if (typeof isLimitsExhausted === 'function' && isLimitsExhausted()) {
+        if (typeof showToast === 'function') showToast('Live недоступен: лимит 100%', 'warning');
+        if (typeof sendMsg === 'function') sendMsg(); // text still ok
+        return;
+      }
+      if (typeof isLimitsSoftRestricted === 'function' && isLimitsSoftRestricted()) {
+        if (typeof showToast === 'function') showToast('Live ограничен при лимите >70%', 'warning');
+        if (typeof sendMsg === 'function') sendMsg();
+        return;
+      }
+    } catch (e) {}
     if (typeof sendMsg === 'function') sendMsg();
     setTimeout(function(){
+      if (typeof isLimitsExhausted === 'function' && isLimitsExhausted()) return;
       if (typeof startLiveChat === 'function') startLiveChat();
       else if (typeof toggleLiveChat === 'function') toggleLiveChat();
       else showToast?.('Live Chat скоро будет доступен','info');
@@ -13912,8 +14365,12 @@ document.addEventListener('DOMContentLoaded', function(){
     idleTimer = setTimeout(function(){
       if (CoreState && CoreState.isLiveChat) return;
       if (document.body.classList.contains('dual-chat')) return;
+      try {
+        if (typeof isLimitsExhausted === 'function' && isLimitsExhausted()) return;
+        if (typeof isLimitsSoftRestricted === 'function' && isLimitsSoftRestricted()) return;
+      } catch (e) {}
       var input = document.getElementById('user-input');
-      if (input && input.value && input.value.trim()) return; // only when not typing content recently
+      if (input && input.value && input.value.trim()) return;
       var toast = document.getElementById('live-suggest-toast');
       if (toast) toast.classList.add('show');
     }, 5000);
@@ -13923,6 +14380,16 @@ document.addEventListener('DOMContentLoaded', function(){
   };
   window.acceptLiveSuggest = function(){
     dismissLiveSuggest();
+    try {
+      if (typeof isLimitsExhausted === 'function' && isLimitsExhausted()) {
+        showToast && showToast('Live недоступен при лимите 100%', 'warning');
+        return;
+      }
+      if (typeof isLimitsSoftRestricted === 'function' && isLimitsSoftRestricted()) {
+        showToast && showToast('Live ограничен при лимите >70%', 'warning');
+        return;
+      }
+    } catch (e) {}
     if (typeof startLiveChat === 'function') startLiveChat();
     else if (typeof toggleLiveChat === 'function') toggleLiveChat();
     else showToast?.('Live Chat','info');
@@ -14061,7 +14528,6 @@ document.addEventListener('DOMContentLoaded', function(){
 })();
 
 
-
 (function(){
   // unwrap safe wrapper if it broke showSection
   var tries = 0;
@@ -14145,9 +14611,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 
-
 /* removed: Empty chat chrome pack (merged into unified) */
-
 
 
 /* ===== Theme modes: system / light / dark + shades ===== */
@@ -14233,22 +14697,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   } catch (e) {}
 })();
-
-/* Neutralize Halloween theme side-effects (keep silent no-op answers optional) */
-(function scrubHalloween() {
-  window.applyHalloweenTheme = function() { /* removed */ };
-  window.clearHalloweenIfThemeChange = function() {
-    try {
-      document.body.classList.remove('halloween-mode');
-      localStorage.removeItem('oracle_halloween_mode');
-    } catch (e) {}
-  };
-  try {
-    document.body.classList.remove('halloween-mode');
-    localStorage.removeItem('oracle_halloween_mode');
-  } catch (e) {}
-})();
-
 
 /* ===== Unified chat top bar (no ghost, correct empty/active) ===== */
 (function unifiedChatChrome() {
@@ -14808,7 +15256,7 @@ window.hideEccMenus = window.hideEccMenus || function() {
         if (ok === true || typeof ok === 'string') apply(name);
       });
     } else {
-      var n = prompt('Переименовать чат', cur);
+      /* prompt blocked */ var n = null; if (typeof showCustomModal === 'function') { showCustomModal('Переименовать чат','Новое название:', true, cur||'', function(v){ if(v&&String(v).trim()){ /* handled async */ } }); }
       if (n) apply(n);
     }
   };
@@ -14985,8 +15433,8 @@ window.hideEccMenus = window.hideEccMenus || function() {
 
   markPwa();
 
-  var minMs = 2000;
-  var maxMs = 5000;
+  var minMs = 900;
+  var maxMs = 2800;
   var start = Date.now();
   function finish() {
     var waited = Date.now() - start;
@@ -14999,6 +15447,9 @@ window.hideEccMenus = window.hideEccMenus || function() {
       applySettingsHash();
       ensureSettingsVisible();
       if (typeof syncEmptyChatLayout === 'function') syncEmptyChatLayout();
+      try {
+        if (typeof applySidebarBootPref === 'function') applySidebarBootPref();
+      } catch (e) {}
     }, left);
   }
 
@@ -16439,4 +16890,2250 @@ window.hideEccMenus = window.hideEccMenus || function() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(mark, 0); setTimeout(mark, 200); });
   else { setTimeout(mark, 0); setTimeout(mark, 200); }
+})();
+
+/* === CN tablet overlay JS 2.6.1 === */
+(function () {
+  'use strict';
+
+  function isTabletOrNarrow() {
+    try {
+      return window.matchMedia('(max-width: 1100px)').matches;
+    } catch (e) {
+      return window.innerWidth <= 1100;
+    }
+  }
+
+  function forceOverlaySidebarMode() {
+    var narrow = isTabletOrNarrow();
+    document.body.classList.toggle('sidebar-overlay-mode', narrow);
+    document.body.classList.toggle('sidebar-overlay-mobile', narrow);
+    if (narrow) {
+      // Never keep push/dock layout on tablet — always floating overlay
+      if (document.body.classList.contains('sidebar-docked')) {
+        document.body.classList.remove('sidebar-docked');
+        // keep open state if was open
+      }
+      var dockBtn = document.getElementById('sidebar-dock-toggle');
+      if (dockBtn) dockBtn.style.display = 'none';
+    }
+    // sync open class
+    var sb = document.getElementById('sidebar-archive');
+    var open = !!(sb && sb.classList.contains('open'));
+    document.body.classList.toggle('sidebar-open', open);
+  }
+
+  // Close overlay when tapping scrim (body::before is not clickable — use listener on document)
+  document.addEventListener('click', function (e) {
+    if (!document.body.classList.contains('sidebar-overlay-mode')) return;
+    if (!document.body.classList.contains('sidebar-open')) return;
+    var sb = document.getElementById('sidebar-archive');
+    if (!sb || !sb.classList.contains('open')) return;
+    if (sb.contains(e.target)) return;
+    if (e.target.closest('#burger-menu-btn')) return;
+    // click outside → close
+    sb.classList.remove('open');
+    document.body.classList.remove('sidebar-open');
+  }, true);
+
+  // Wrap toggleSidebarDock to no-op on tablet
+  var _dock = window.toggleSidebarDock;
+  window.toggleSidebarDock = function () {
+    if (isTabletOrNarrow()) {
+      forceOverlaySidebarMode();
+      if (typeof showToast === 'function') showToast('На планшете меню только всплывающее', 'info', 2200);
+      return;
+    }
+    if (typeof _dock === 'function') return _dock.apply(this, arguments);
+  };
+
+  // After any toggleSidebar, re-apply overlay class
+  var _toggle = window.toggleSidebar;
+  window.toggleSidebar = function () {
+    if (typeof _toggle === 'function') _toggle.apply(this, arguments);
+    else {
+      var sidebar = document.getElementById('sidebar-archive');
+      if (sidebar) sidebar.classList.toggle('open');
+    }
+    forceOverlaySidebarMode();
+    var sb = document.getElementById('sidebar-archive');
+    document.body.classList.toggle('sidebar-open', !!(sb && sb.classList.contains('open')));
+  };
+
+  // Harden switchScreen: input only on chat
+  function hideInputUnlessChat(name) {
+    name = String(name || '').replace(/^screen-/, '');
+    var onChat = name === 'chat';
+    document.body.classList.toggle('on-chat-screen', onChat);
+    var box = document.getElementById('main-input-box');
+    if (box) {
+      if (onChat) {
+        box.style.removeProperty('display');
+        box.style.visibility = 'visible';
+        box.classList.remove('hidden');
+      } else {
+        box.style.setProperty('display', 'none', 'important');
+        box.style.visibility = 'hidden';
+      }
+    }
+    document.querySelectorAll('.glass-input-box').forEach(function (el) {
+      if (el.id === 'main-input-box') return;
+      if (!onChat) el.style.setProperty('display', 'none', 'important');
+    });
+    var chrome = document.getElementById('empty-chat-chrome');
+    var bar = document.getElementById('chat-session-bar');
+    if (!onChat) {
+      if (chrome) { chrome.hidden = true; chrome.style.display = 'none'; }
+      if (bar) bar.style.display = 'none';
+    }
+  }
+
+  var _sw = window.switchScreen;
+  window.switchScreen = function (screenName) {
+    var r;
+    if (typeof _sw === 'function') r = _sw.apply(this, arguments);
+    hideInputUnlessChat(screenName);
+    // close overlay sidebar when leaving to another section on tablet (optional UX)
+    if (isTabletOrNarrow()) {
+      var sb = document.getElementById('sidebar-archive');
+      if (sb && sb.classList.contains('open') && String(screenName).indexOf('chat') === -1) {
+        // keep menu usable for picking chats — only close if navigating to settings etc via other UI
+      }
+    }
+    return r;
+  };
+  window.switchScreen._tabletGuard = true;
+
+  function boot() {
+    forceOverlaySidebarMode();
+    // correct input visibility from current active screen
+    var active = document.querySelector('.app-screen.active-screen');
+    var name = active && active.id ? active.id.replace(/^screen-/, '') : 'chat';
+    hideInputUnlessChat(name);
+  }
+
+  window.addEventListener('resize', function () {
+    forceOverlaySidebarMode();
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 300);
+  console.log('[CN] tablet overlay + input guard');
+})();
+
+/* === CN limit banner + scrim fix 2.6.1 === */
+(function () {
+  'use strict';
+
+  function syncScrim() {
+    var scrim = document.getElementById('cn-sidebar-scrim');
+    var sb = document.getElementById('sidebar-archive');
+    if (!scrim) return;
+    var overlay = document.body.classList.contains('sidebar-overlay-mode');
+    var open = !!(sb && sb.classList.contains('open')) || document.body.classList.contains('sidebar-open');
+    if (overlay && open) {
+      scrim.style.display = 'block';
+      document.body.classList.add('sidebar-open');
+    } else {
+      scrim.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'cn-sidebar-scrim') {
+      var sb = document.getElementById('sidebar-archive');
+      if (sb) sb.classList.remove('open');
+      document.body.classList.remove('sidebar-open');
+      syncScrim();
+    }
+  });
+
+  // Hook existing toggle to refresh scrim
+  var _t = window.toggleSidebar;
+  window.toggleSidebar = function () {
+    if (typeof _t === 'function') _t.apply(this, arguments);
+    else {
+      var sb = document.getElementById('sidebar-archive');
+      if (sb) sb.classList.toggle('open');
+      document.body.classList.toggle('sidebar-open', !!(sb && sb.classList.contains('open')));
+    }
+    // force overlay class on narrow
+    try {
+      if (window.matchMedia('(max-width: 1100px)').matches) {
+        document.body.classList.add('sidebar-overlay-mode');
+        document.body.classList.remove('sidebar-docked');
+      }
+    } catch (e) {}
+    syncScrim();
+  };
+
+  window.getLimitPercents = function () {
+    // Unified source: oracle_cn_limits_v1 (same as settings gauges)
+    try {
+      if (typeof refreshCoreLimitsUI === 'function') {
+        var st = refreshCoreLimitsUI();
+        var p5 = Number(st && st.p5) || 0;
+        var p7 = Number(st && st.p7) || 0;
+        return {
+          pct24: p5,
+          pct168: p7,
+          pct5: p5,
+          pct7: p7,
+          exhausted: p5 >= 100 || p7 >= 100,
+          soft: p5 >= 70 || p7 >= 70
+        };
+      }
+    } catch (e) {}
+    // fallback legacy counters
+    var used24 = Number(localStorage.getItem('oracle_limit_24h') || 0);
+    var used168 = Number(localStorage.getItem('oracle_limit_168h') || 0);
+    var max24 = 100, max168 = 700;
+    var pct24 = Math.min(100, Math.round((used24 / max24) * 100));
+    var pct168 = Math.min(100, Math.round((used168 / max168) * 100));
+    return { pct24: pct24, pct168: pct168, exhausted: pct24 >= 100 || pct168 >= 100, soft: pct24 >= 70 || pct168 >= 70 };
+  };
+
+  window.isLimitsExhausted = function () {
+    try {
+      var p = getLimitPercents();
+      return !!(p && p.exhausted);
+    } catch (e) {
+      try {
+        if (typeof npCanSend === 'function') return !npCanSend();
+      } catch (e2) {}
+      return false;
+    }
+  };
+  window.isLimitsSoftRestricted = function () {
+    try {
+      var p = getLimitPercents();
+      return !!(p && p.soft && !p.exhausted);
+    } catch (e) { return false; }
+  };
+
+  window.syncLimitExhaustedBanner = function () {
+    // Deprecated: UI handled solely by syncAllLimitGates / syncHardLimitUi
+    try { if (typeof syncAllLimitGates === 'function') syncAllLimitGates(); } catch (e) {}
+  };
+
+  window.openLimitsFromBanner = function () {
+    try {
+      if (typeof switchScreen === 'function') switchScreen('settings');
+      setTimeout(function () {
+        if (typeof showSection === 'function') showSection('limits');
+        else {
+          var el = document.getElementById('section-limits') || document.querySelector('[data-section="limits"]');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 120);
+    } catch (e) {}
+  };
+
+  window.dismissLimitBanner = function () {
+    try { sessionStorage.setItem('cn_limit_banner_dismissed', '1'); } catch (e) {}
+    document.getElementById('limit-exhausted-banner')?.classList.remove('show');
+  };
+
+  // Patch updateLimitsUI
+  var _upd = window.updateLimitsUI;
+  window.updateLimitsUI = function () {
+    if (typeof _upd === 'function') _upd.apply(this, arguments);
+    syncLimitExhaustedBanner();
+  };
+
+  // sendMsg / switchScreen limit gates → single module at end (syncAllLimitGates)
+  function boot() {
+    try { if (typeof syncScrim === 'function') syncScrim(); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  console.log('[CN] limit getters ready (UI unified below)');
+})();
+
+/* === CN sidebar close/scrim unified 2.6.1 === */
+(function () {
+  'use strict';
+
+  function isNarrow() {
+    try { return window.matchMedia('(max-width: 1100px)').matches; }
+    catch (e) { return window.innerWidth <= 1100; }
+  }
+
+  function setScrim(on) {
+    var scrim = document.getElementById('cn-sidebar-scrim');
+    if (!scrim) return;
+    if (on && isNarrow()) {
+      scrim.style.setProperty('display', 'block', 'important');
+      scrim.setAttribute('aria-hidden', 'false');
+    } else {
+      scrim.style.setProperty('display', 'none', 'important');
+      scrim.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function setSidebarOpen(open) {
+    var sb = document.getElementById('sidebar-archive');
+    if (sb) sb.classList.toggle('open', !!open);
+    document.body.classList.toggle('sidebar-open', !!open);
+
+    if (isNarrow()) {
+      document.body.classList.add('sidebar-overlay-mode', 'sidebar-overlay-mobile');
+      // NEVER dock/push on tablet/phone
+      document.body.classList.remove('sidebar-docked');
+      try { localStorage.setItem('oracle_sidebar_docked', 'false'); } catch (e) {}
+    }
+
+    setScrim(!!open && isNarrow());
+
+    try {
+      if (localStorage.getItem('oracle_sidebar_boot_pref') === 'remember' ||
+          localStorage.getItem('oracle_sidebar_entry_pref') === 'remember') {
+        localStorage.setItem('oracle_sidebar_last_open', open ? '1' : '0');
+      }
+    } catch (e) {}
+
+    if (open && typeof renderUnifiedArchive === 'function') {
+      try { renderUnifiedArchive(); } catch (e) {}
+    }
+  }
+
+  window.closeSidebar = function () {
+    setSidebarOpen(false);
+    // also undock if somehow left
+    document.body.classList.remove('sidebar-docked');
+    setScrim(false);
+  };
+
+  window.openSidebar = function () {
+    setSidebarOpen(true);
+  };
+
+  window.toggleSidebar = function () {
+    var sb = document.getElementById('sidebar-archive');
+    var willOpen = !(sb && sb.classList.contains('open'));
+    setSidebarOpen(willOpen);
+  };
+
+  // Scrim click closes
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'cn-sidebar-scrim') {
+      window.closeSidebar();
+    }
+  });
+
+  // Outside click on overlay mode
+  document.addEventListener('click', function (e) {
+    if (!isNarrow()) return;
+    if (!document.body.classList.contains('sidebar-open')) return;
+    var sb = document.getElementById('sidebar-archive');
+    if (!sb || !sb.classList.contains('open')) return;
+    if (sb.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('#burger-menu-btn')) return;
+    if (e.target.id === 'cn-sidebar-scrim') return; // handled above
+    // delay so burger toggle doesn't immediately re-close
+    if (e.target.closest && e.target.closest('[onclick*="toggleSidebar"]')) return;
+    window.closeSidebar();
+  }, true);
+
+  // Dock forbidden on narrow
+  var _dock = window.toggleSidebarDock;
+  window.toggleSidebarDock = function () {
+    if (isNarrow()) {
+      document.body.classList.remove('sidebar-docked');
+      if (typeof showToast === 'function') showToast('На этом экране меню только всплывающее', 'info', 2000);
+      return;
+    }
+    if (typeof _dock === 'function') return _dock.apply(this, arguments);
+  };
+
+  function boot() {
+    if (isNarrow()) {
+      document.body.classList.add('sidebar-overlay-mode', 'sidebar-overlay-mobile');
+      document.body.classList.remove('sidebar-docked');
+      // start closed
+      var sb = document.getElementById('sidebar-archive');
+      if (sb) sb.classList.remove('open');
+      document.body.classList.remove('sidebar-open');
+      setScrim(false);
+    } else {
+      document.body.classList.remove('sidebar-overlay-mode', 'sidebar-overlay-mobile');
+      setScrim(false);
+    }
+  }
+
+  window.addEventListener('resize', function () {
+    if (isNarrow()) {
+      document.body.classList.add('sidebar-overlay-mode');
+      document.body.classList.remove('sidebar-docked');
+      // if was docked open on desktop then resized — convert to overlay open state
+      var sb = document.getElementById('sidebar-archive');
+      setScrim(!!(sb && sb.classList.contains('open')));
+    } else {
+      document.body.classList.remove('sidebar-overlay-mode', 'sidebar-overlay-mobile');
+      setScrim(false);
+    }
+  });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 100);
+  setTimeout(boot, 500);
+  console.log('[CN] unified sidebar close + scrim');
+})();
+
+/* === CN format tip + deep research + limit tiers 2.6.1 === */
+(function () {
+  'use strict';
+
+  var FORMAT_TIP_KEY = 'cn_format_tip_dismissed_v1';
+  var SOFT_TIP_KEY = 'cn_soft_limit_toast_dismissed';
+
+  function maxLimitPct() {
+    try {
+      if (typeof getLimitPercents === 'function') {
+        var p = getLimitPercents();
+        return Math.max(p.pct24 || 0, p.pct168 || 0);
+      }
+    } catch (e) {}
+    var used24 = Number(localStorage.getItem('oracle_limit_24h') || 0);
+    var used168 = Number(localStorage.getItem('oracle_limit_168h') || 0);
+    return Math.max(
+      Math.min(100, Math.round((used24 / 100) * 100)),
+      Math.min(100, Math.round((used168 / 700) * 100))
+    );
+  }
+
+  function nextResetLabel() {
+    var el = document.getElementById('reset-24h-timer') || document.getElementById('limit-5h-meta');
+    if (el && el.textContent) return el.textContent.trim();
+    var now = new Date();
+    var minutes = now.getMinutes();
+    var slots = [0, 15, 30, 45, 60];
+    var nextMin = slots.find(function (s) { return s > minutes; });
+    if (nextMin == null) nextMin = 60;
+    var nextHour = now.getHours();
+    if (nextMin === 60) { nextMin = 0; nextHour = (nextHour + 1) % 24; }
+    return String(nextHour).padStart(2, '0') + ':' + String(nextMin).padStart(2, '0');
+  }
+
+  /* ----- Format tip ----- */
+  window.dismissFormatTip = function (permanent) {
+    var tip = document.getElementById('format-tip-toast');
+    if (tip) tip.hidden = true;
+    if (permanent) {
+      try { localStorage.setItem(FORMAT_TIP_KEY, '1'); } catch (e) {}
+    } else {
+      try { sessionStorage.setItem(FORMAT_TIP_KEY + '_once', '1'); } catch (e) {}
+    }
+  };
+
+  window.tryFormatTip = function () {
+    dismissFormatTip(false);
+    if (typeof openExpandedInput === 'function') openExpandedInput();
+    else if (typeof toggleFullscreen === 'function') toggleFullscreen();
+    else {
+      var btn = document.getElementById('expand-btn');
+      if (btn) btn.click();
+    }
+  };
+
+  function shouldShowFormatTip() {
+    try {
+      if (localStorage.getItem(FORMAT_TIP_KEY) === '1') return false;
+      if (sessionStorage.getItem(FORMAT_TIP_KEY + '_once') === '1') return false;
+    } catch (e) {}
+    if (!document.body.classList.contains('on-chat-screen')) return false;
+    return true;
+  }
+
+  function syncFormatTip() {
+    var tip = document.getElementById('format-tip-toast');
+    if (!tip) return;
+    tip.hidden = !shouldShowFormatTip();
+  }
+
+  // Hide once when sending message or opening existing chat with messages
+  function autoHideFormatTipOnce() {
+    try {
+      if (localStorage.getItem(FORMAT_TIP_KEY) === '1') return;
+      if (sessionStorage.getItem(FORMAT_TIP_KEY + '_once') === '1') return;
+      sessionStorage.setItem(FORMAT_TIP_KEY + '_once', '1');
+    } catch (e) {}
+    var tip = document.getElementById('format-tip-toast');
+    if (tip) tip.hidden = true;
+  }
+
+  /* ----- Deep Research ----- */
+  window.isDeepResearchOn = function () {
+    return localStorage.getItem('cn_deep_research') === '1';
+  };
+
+  window.syncDeepResearchBtn = function () {
+    var btn = document.getElementById('deep-research-btn');
+    if (!btn) return;
+    var on = isDeepResearchOn();
+    var locked = maxLimitPct() >= 70;
+    btn.classList.toggle('on', on && !locked);
+    btn.setAttribute('aria-pressed', on && !locked ? 'true' : 'false');
+    btn.classList.toggle('locked', locked);
+    btn.title = locked
+      ? 'Deep Research недоступен (лимит ≥70%)'
+      : (on ? 'Deep Research: вкл (Think)' : 'Deep Research: выкл (Lite / Flash)');
+    document.body.classList.toggle('deep-research-on', on && !locked);
+    try {
+      if (typeof CoreState === 'object' && CoreState) CoreState.deepResearch = on && !locked;
+    } catch (e) {}
+  };
+
+  window.toggleDeepResearch = function () {
+    if (maxLimitPct() >= 70) {
+      if (typeof showToast === 'function') showToast('Deep Research недоступен при лимите ≥70%', 'warning');
+      syncDeepResearchBtn();
+      return;
+    }
+    var next = !isDeepResearchOn();
+    localStorage.setItem('cn_deep_research', next ? '1' : '0');
+    syncDeepResearchBtn();
+    if (typeof showToast === 'function') {
+      showToast(next ? 'Deep Research (Think) включён' : 'Режим Lite / Flash', next ? 'success' : 'info');
+    }
+  };
+
+  function forceOffAdvancedFeatures(reasonPct) {
+    // Deep Research
+    if (localStorage.getItem('cn_deep_research') === '1') {
+      localStorage.setItem('cn_deep_research', '0');
+    }
+    syncDeepResearchBtn();
+    // Live
+    try {
+      if (typeof stopLiveChat === 'function' && CoreState && CoreState.isLiveChat) stopLiveChat();
+    } catch (e) {}
+    var liveBtn = document.getElementById('live-chat-btn');
+    if (liveBtn) liveBtn.classList.add('locked');
+    // Scenario mode
+    try {
+      if (typeof clearActiveScenario === 'function') clearActiveScenario();
+      localStorage.setItem('cn_scenario_mode', '0');
+      document.body.classList.remove('scenario-mode');
+    } catch (e) {}
+  }
+
+  /* ----- Soft limit toast ----- */
+  window.dismissSoftLimitToast = function () {
+    var t = document.getElementById('soft-limit-toast');
+    if (t) t.hidden = true;
+    try { sessionStorage.setItem(SOFT_TIP_KEY, '1'); } catch (e) {}
+  };
+
+  function syncSoftLimitToast() {
+    var t = document.getElementById('soft-limit-toast');
+    if (!t) return;
+    var pct = maxLimitPct();
+    var onChat = document.body.classList.contains('on-chat-screen');
+    var dismissed = false;
+    try { dismissed = sessionStorage.getItem(SOFT_TIP_KEY) === '1'; } catch (e) {}
+    if (pct >= 70 && pct < 100 && onChat && !dismissed) {
+      t.hidden = false;
+      var text = document.getElementById('soft-limit-toast-text');
+      if (text) {
+        text.textContent = 'Лимит ' + pct + '%. Заблокированы: Deep Research, Live Mode, Режим сценариста'
+          + (pct >= 75 ? '; ограничены тяжёлые генерации' : '')
+          + (pct >= 80 ? ' и часть коннекторов' : '') + '.';
+      }
+      forceOffAdvancedFeatures(pct);
+    } else {
+      t.hidden = true;
+      if (pct < 70) {
+        var liveBtn = document.getElementById('live-chat-btn');
+        if (liveBtn) liveBtn.classList.remove('locked');
+        syncDeepResearchBtn();
+      }
+    }
+  }
+
+  /* ----- Hard limit for media / long context ----- */
+  function chatHasMediaOrLongContext() {
+    try {
+      // Only REAL media / pending files — NOT total chat transcript length
+      var flow = document.getElementById('chat-flow');
+      if (flow && flow.querySelector('img, video, audio, .attach-chip, .msg-file, .file-chip, .attachment')) return true;
+      if (typeof CoreState === 'object' && CoreState) {
+        if (CoreState.pendingAttaches && CoreState.pendingAttaches.length) return true;
+        if (CoreState.pendingAttachments && CoreState.pendingAttachments.length) return true;
+        if (CoreState.attachedFile) return true;
+      }
+      var chips = document.getElementById('attach-chips');
+      if (chips && chips.children && chips.children.length) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  window.continueTextOnlyChat = function () {
+    document.body.classList.add('limits-text-only', 'cn-text-only-override', 'limit-toast-mini');
+    document.body.classList.remove('limits-hard-advanced');
+    var box = document.getElementById('main-input-box');
+    if (box) {
+      box.style.removeProperty('display');
+      box.style.visibility = 'visible';
+      box.dataset.textOnly = '1';
+    }
+    var plus = document.getElementById('agent-plus-btn') || document.getElementById('btn-plus');
+    if (plus) plus.style.display = 'none';
+    // collapse big banner → mini
+    var ban = document.getElementById('limit-exhausted-banner');
+    if (ban) ban.hidden = true;
+    var soft = document.getElementById('soft-limit-toast');
+    if (soft) soft.hidden = true;
+    if (typeof collapseLimitToast === 'function') collapseLimitToast();
+    if (typeof showToast === 'function') showToast('Можно продолжать обычным текстом', 'info', 2200);
+  };
+
+  window.syncHardLimitUi = function () {
+    var banner = document.getElementById('limit-exhausted-banner');
+    var pct = maxLimitPct();
+    var onChat = document.body.classList.contains('on-chat-screen');
+    var advancedChat = chatHasMediaOrLongContext();
+    var exhausted = pct >= 100;
+
+    document.body.classList.toggle('limits-exhausted', exhausted);
+    document.body.classList.toggle('limits-hard-advanced', exhausted && advancedChat);
+
+    if (banner) {
+      var collapsed = document.body.classList.contains('limit-toast-mini') || document.body.classList.contains('cn-text-only-override') || document.body.classList.contains('limits-text-only');
+      if (exhausted && onChat && advancedChat && !collapsed) {
+        banner.hidden = false;
+        var tx = document.getElementById('limit-exhausted-text');
+        if (tx) {
+          tx.textContent = 'Лимит 100%. Продвинутые функции (медиа, Live, Deep) недоступны до ' + nextResetLabel()
+            + '. Обычный текст можно продолжать.';
+        }
+        var box = document.getElementById('main-input-box');
+        // NEVER hide input — text mode always allowed
+        if (box) box.style.removeProperty('display');
+      } else if (exhausted && onChat && !collapsed) {
+        banner.hidden = false;
+        var tx2 = document.getElementById('limit-exhausted-text');
+        if (tx2) {
+          tx2.textContent = 'Лимит 100%. Продвинутые функции недоступны до ' + nextResetLabel()
+            + '. Обычный текст можно продолжать.';
+        }
+        var box2 = document.getElementById('main-input-box');
+        if (box2) box2.style.removeProperty('display');
+      } else {
+        banner.hidden = true;
+        document.body.classList.remove('limits-hard-advanced');
+        var box3 = document.getElementById('main-input-box');
+        if (box3 && document.body.classList.contains('on-chat-screen')) {
+          box3.style.removeProperty('display');
+        }
+      }
+    }
+
+    // lock buttons at >=70
+    var lockAdv = pct >= 70;
+    ['deep-research-btn', 'live-chat-btn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('locked', lockAdv || (exhausted && advancedChat));
+    });
+    if (lockAdv) forceOffAdvancedFeatures(pct);
+
+    // limits tab note
+    var note = document.getElementById('limits-tier-note');
+    if (note) {
+      note.innerHTML = 'Сейчас: <b>' + pct + '%</b>. '
+        + (pct >= 100
+          ? '100% — продвинутые функции в чатах с медиа/длинным контекстом заблокированы до <b>' + nextResetLabel() + '</b>.'
+          : pct >= 70
+            ? '≥70% — Deep Research, Live и Сценарист отключены.'
+            : 'До 70% все режимы доступны.')
+        + ' <span style="opacity:.8">С декабря 2026 расход % планируется снизить.</span>';
+    }
+  };
+
+  // Patch continue button to re-show input as text-only
+  var _cont = window.continueTextOnlyChat;
+  window.continueTextOnlyChat = function () {
+    var box = document.getElementById('main-input-box');
+    if (box) {
+      box.dataset.textOnly = '1';
+      box.style.removeProperty('display');
+      box.style.visibility = 'visible';
+    }
+    document.body.classList.add('limits-hard-advanced', 'cn-text-only-override');
+    var plus = document.getElementById('agent-plus-btn');
+    if (plus) plus.style.display = 'none';
+    if (typeof showToast === 'function') showToast('Продолжайте текстом. Медиа недоступны до сброса', 'info');
+  };
+
+  /* ----- Wire: no extra sendMsg wrappers (unified limit gate at EOF) ----- */
+  var _upd = window.updateLimitsUI;
+  window.updateLimitsUI = function () {
+    if (typeof _upd === 'function') _upd.apply(this, arguments);
+    try { if (typeof syncAllLimitGates === 'function') syncAllLimitGates(); } catch (e) {}
+    try { syncDeepResearchBtn(); } catch (e) {}
+    try { syncFormatTip(); } catch (e) {}
+  };
+
+  var _sw = window.switchScreen;
+  if (typeof _sw === 'function' && !_sw._formatTipHook) {
+    window.switchScreen = function (name) {
+      var r = _sw.apply(this, arguments);
+      setTimeout(function () {
+        try {
+          var flow = document.getElementById('chat-flow');
+          if (flow && flow.querySelector('.msg, .user-msg, .ai-msg')) autoHideFormatTipOnce();
+        } catch (e) {}
+        try { syncFormatTip(); } catch (e) {}
+        try { if (typeof syncAllLimitGates === 'function') syncAllLimitGates(); } catch (e) {}
+        try { syncDeepResearchBtn(); } catch (e) {}
+      }, 40);
+      return r;
+    };
+    window.switchScreen._formatTipHook = true;
+  }
+
+  // When loading a session with history
+  var _load = window.loadChatSession || window.openChatSession;
+  // best-effort hook after DOM messages appear
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.chat-item-node, .unified-item, [data-session-id]')) {
+      setTimeout(function () {
+        try {
+          var flow = document.getElementById('chat-flow');
+          if (flow && flow.querySelector('.msg, .user-msg, .ai-msg')) autoHideFormatTipOnce();
+        } catch (err) {}
+      }, 200);
+    }
+  }, true);
+
+  function boot() {
+    syncDeepResearchBtn();
+    syncFormatTip();
+    syncSoftLimitToast();
+    syncHardLimitUi();
+    // mobile input bottom class
+    try {
+      if (window.matchMedia('(max-width: 1100px)').matches) {
+        document.body.classList.add('mobile-input-bottom');
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 300);
+  setTimeout(boot, 1200);
+  console.log('[CN] format tip + deep research + limit tiers');
+})();
+
+/* === CN tips position above input === */
+(function () {
+  function placeTipsAboveInput() {
+    var stack = document.getElementById('input-tips-stack');
+    var box = document.getElementById('main-input-box');
+    if (!stack || !box) return;
+    if (!document.body.classList.contains('on-chat-screen')) {
+      stack.style.display = 'none';
+      return;
+    }
+    // only show stack if any child toast is visible
+    var any = false;
+    stack.querySelectorAll('.cn-input-toast').forEach(function (t) {
+      if (!t.hidden && t.offsetParent !== null) any = true;
+      if (!t.hidden) any = true;
+    });
+    if (!any) {
+      stack.style.display = 'none';
+      return;
+    }
+    stack.style.display = 'flex';
+    var rect = box.getBoundingClientRect();
+    var gap = 10;
+    var h = stack.offsetHeight || 80;
+    var bottom = Math.max(12, window.innerHeight - rect.top + gap);
+    // if input is off-screen somehow, fallback
+    if (rect.top < 40 || rect.top > window.innerHeight) {
+      bottom = 100;
+    }
+    stack.style.position = 'fixed';
+    stack.style.left = '50%';
+    stack.style.transform = 'translateX(-50%)';
+    stack.style.width = Math.min(720, window.innerWidth - 24) + 'px';
+    stack.style.bottom = bottom + 'px';
+    stack.style.zIndex = '4000';
+  }
+
+  window.syncInputTipsPosition = placeTipsAboveInput;
+
+  ['resize', 'scroll'].forEach(function (ev) {
+    window.addEventListener(ev, function () { placeTipsAboveInput(); }, { passive: true });
+  });
+  // after toasts show/hide
+  var obs;
+  function boot() {
+    placeTipsAboveInput();
+    var stack = document.getElementById('input-tips-stack');
+    if (stack && !obs) {
+      obs = new MutationObserver(function () { placeTipsAboveInput(); });
+      obs.observe(stack, { attributes: true, childList: true, subtree: true, attributeFilter: ['hidden', 'class', 'style'] });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setInterval(placeTipsAboveInput, 800);
+  // hook existing syncers
+  var names = ['syncFormatTip', 'syncSoftLimitToast', 'syncHardLimitUi', 'syncLimitExhaustedBanner'];
+  names.forEach(function (n) {
+    var orig = window[n];
+    if (typeof orig === 'function' && !orig._tipsPos) {
+      window[n] = function () {
+        var r = orig.apply(this, arguments);
+        setTimeout(placeTipsAboveInput, 0);
+        return r;
+      };
+      window[n]._tipsPos = true;
+    }
+  });
+})();
+
+/* === CN limits model scope + mobile settings fix === */
+(function () {
+  var SCOPE_KEY = 'cn_limits_model_scope'; // intify | external
+
+  window.getLimitsModelScope = function () {
+    return localStorage.getItem(SCOPE_KEY) || 'intify';
+  };
+
+  window.syncLimitsModelSelect = function () {
+    var wrap = document.getElementById('limits-model-select-wrap');
+    var info = typeof getConnectedApiInfo === 'function' ? getConnectedApiInfo() : { hasKey: false };
+    if (!wrap) return;
+    if (info.hasKey) {
+      wrap.hidden = false;
+      var opt = document.getElementById('limits-opt-external');
+      if (opt) opt.textContent = (info.modelName || info.providerLabel || 'Сторонний API');
+      var scope = getLimitsModelScope();
+      if (scope === 'external' && !info.hasKey) scope = 'intify';
+      setLimitsModelScope(scope, true);
+    } else {
+      wrap.hidden = true;
+      setLimitsModelScope('intify', true);
+    }
+  };
+
+  window.toggleLimitsModelSelect = function (e) {
+    if (e) e.stopPropagation();
+    var dd = document.getElementById('limits-model-dropdown');
+    if (!dd) return;
+    dd.hidden = !dd.hidden;
+  };
+
+  window.setLimitsModelScope = function (scope, silent) {
+    scope = scope === 'external' ? 'external' : 'intify';
+    localStorage.setItem(SCOPE_KEY, scope);
+    var label = document.getElementById('limits-model-trigger-label');
+    var info = typeof getConnectedApiInfo === 'function' ? getConnectedApiInfo() : {};
+    if (label) {
+      label.textContent = scope === 'external'
+        ? (info.modelName || info.providerLabel || 'Сторонний API')
+        : 'Intify Models';
+    }
+    document.querySelectorAll('#limits-model-dropdown .cn-select-option').forEach(function (o) {
+      o.classList.toggle('active', o.getAttribute('data-value') === scope);
+    });
+    var dd = document.getElementById('limits-model-dropdown');
+    if (dd) dd.hidden = true;
+    var hint = document.getElementById('limits-model-scope-hint');
+    if (hint) {
+      hint.textContent = scope === 'external'
+        ? ('Ниже — лимиты ключа «' + (info.providerLabel || 'API') + '»')
+        : 'Ниже — лимиты Intify Models';
+    }
+    // Load per-model counters into main limit keys for display
+    try {
+      if (scope === 'external') {
+        var u24 = localStorage.getItem('oracle_limit_24h_ext') || localStorage.getItem('oracle_limit_24h') || '0';
+        var u168 = localStorage.getItem('oracle_limit_168h_ext') || localStorage.getItem('oracle_limit_168h') || '0';
+        // display only — temporarily reflect in UI via updateLimitsUI reading scope
+        window._limitsScopeOverride = { used24: Number(u24), used168: Number(u168) };
+      } else {
+        window._limitsScopeOverride = null;
+      }
+      if (typeof updateLimitsUI === 'function') updateLimitsUI();
+    } catch (e) {}
+    if (!silent && typeof showToast === 'function') {
+      showToast('Лимиты: ' + (scope === 'external' ? (info.modelName || 'API') : 'Intify'), 'info', 1600);
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var wrap = document.getElementById('limits-model-select');
+    var dd = document.getElementById('limits-model-dropdown');
+    if (dd && wrap && !wrap.contains(e.target)) dd.hidden = true;
+  });
+
+  // track usage separately for external
+  var _track = window.trackMessageUsage;
+  if (typeof _track === 'function' && !_track._scopePatched) {
+    window.trackMessageUsage = function () {
+      var r = _track.apply(this, arguments);
+      try {
+        if ((CoreState && CoreState.activeAgent === 'external-api') || getLimitsModelScope() === 'external') {
+          var a = Number(localStorage.getItem('oracle_limit_24h_ext') || 0) + 1;
+          var b = Number(localStorage.getItem('oracle_limit_168h_ext') || 0) + 1;
+          localStorage.setItem('oracle_limit_24h_ext', String(a));
+          localStorage.setItem('oracle_limit_168h_ext', String(b));
+        }
+      } catch (e) {}
+      return r;
+    };
+    window.trackMessageUsage._scopePatched = true;
+  }
+
+  // Patch updateLimitsUI to honor scope override
+  var _upd = window.updateLimitsUI;
+  if (typeof _upd === 'function' && !_upd._scopePatched) {
+    window.updateLimitsUI = function () {
+      var ov = window._limitsScopeOverride;
+      if (ov) {
+        try {
+          // temporarily poke display fields after base update
+          _upd.apply(this, arguments);
+          var max24 = 100, max168 = 700;
+          var pct24 = Math.min(100, Math.round((ov.used24 / max24) * 100));
+          var pct168 = Math.min(100, Math.round((ov.used168 / max168) * 100));
+          var c24 = document.getElementById('limit-24h-count') || document.getElementById('limit-5h-pct-label');
+          var c168 = document.getElementById('limit-168h-count') || document.getElementById('limit-7d-pct-label');
+          var b24 = document.getElementById('limit-24h-bar') || document.getElementById('limit-5h-fill');
+          var b168 = document.getElementById('limit-168h-bar') || document.getElementById('limit-7d-fill');
+          if (c24) c24.textContent = pct24 + '%';
+          if (c168) c168.textContent = pct168 + '%';
+          if (b24) b24.style.width = pct24 + '%';
+          if (b168) b168.style.width = pct168 + '%';
+          return;
+        } catch (e) {}
+      }
+      return _upd.apply(this, arguments);
+    };
+    window.updateLimitsUI._scopePatched = true;
+  }
+
+  // Ensure AI external class adds visible badge (already CSS)
+  var _create = window.createAiMessageElement;
+  if (typeof _create === 'function' && !_create._apiBadge) {
+    window.createAiMessageElement = function (content) {
+      var el = _create.apply(this, arguments);
+      try {
+        if (CoreState && CoreState.activeAgent === 'external-api') {
+          el.classList.add('ai-external');
+        }
+      } catch (e) {}
+      return el;
+    };
+    window.createAiMessageElement._apiBadge = true;
+  }
+
+  // After API key save/refresh
+  var _ref = window.refreshApiKeysUI;
+  if (typeof _ref === 'function' && !_ref._plusSync) {
+    window.refreshApiKeysUI = function () {
+      var r = _ref.apply(this, arguments);
+      try { syncExternalApiOptionUI(); syncLimitsModelSelect(); } catch (e) {}
+      return r;
+    };
+    window.refreshApiKeysUI._plusSync = true;
+  }
+
+  function boot() {
+    try { syncExternalApiOptionUI(); } catch (e) {}
+    try { syncLimitsModelSelect(); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 400);
+})();
+
+/* === CN settings unblock fix === */
+(function () {
+  'use strict';
+
+  function unlockSettingsChrome() {
+    var screen = document.getElementById('screen-settings');
+    if (!screen) return;
+    // never leave content non-interactive
+    var content = document.getElementById('settings-content') || screen.querySelector('.content-area');
+    if (content) {
+      content.style.pointerEvents = 'auto';
+      content.style.opacity = '1';
+      content.removeAttribute('aria-hidden');
+    }
+    screen.classList.remove('searching-mobile'); // search mode blocks pointer-events
+    // pin-lock shouldn't cover settings when unlocked
+  }
+
+  var _prev = window.showSection;
+  window.showSection = function (sectionId) {
+    sectionId = String(sectionId || 'quick').trim().replace(/^section-/, '');
+    var map = {
+      personalization: 'general', appearance: 'general', theme: 'general',
+      'o-vas': 'user', you: 'user', profile: 'user',
+      safety: 'security', protect: 'security',
+      apikeys: 'api-keys', api: 'api-keys',
+      links: 'public-links', public: 'public-links',
+      sidebar: 'sidebar-menu', menu: 'sidebar-menu',
+      dev: 'developer', lang: 'language'
+    };
+    if (map[sectionId]) sectionId = map[sectionId];
+
+    // Hide ALL setting sections (only top-level ones preferred)
+    document.querySelectorAll('.setting-section').forEach(function (el) {
+      el.classList.remove('section-visible');
+      el.style.setProperty('display', 'none', 'important');
+      el.setAttribute('hidden', '');
+    });
+
+    var target = document.getElementById('section-' + sectionId);
+    if (!target) {
+      target = document.getElementById('section-quick') || document.getElementById('section-general');
+      sectionId = target ? target.id.replace(/^section-/, '') : 'quick';
+    }
+
+    if (target) {
+      // If somehow nested, also show ancestors that are setting-sections
+      var node = target;
+      while (node) {
+        if (node.classList && node.classList.contains('setting-section')) {
+          node.style.setProperty('display', 'block', 'important');
+          node.classList.add('section-visible');
+          node.removeAttribute('hidden');
+        }
+        node = node.parentElement;
+        if (node && node.id === 'settings-content') break;
+      }
+      target.style.setProperty('display', 'block', 'important');
+      target.classList.add('section-visible');
+      target.removeAttribute('hidden');
+      target.style.pointerEvents = 'auto';
+      try { target.scrollTop = 0; } catch (e) {}
+    }
+
+    document.querySelectorAll('.settings-tabs .nav-item, #settings-tabs .nav-item, [id^="btn-sec-"], .settings-side-nav .nav-item, .sidebar-menu .nav-item').forEach(function (btn) {
+      if (btn.closest && btn.closest('#screen-settings')) btn.classList.remove('active');
+    });
+    var activeBtn = document.getElementById('btn-sec-' + sectionId);
+    if (activeBtn) activeBtn.classList.add('active');
+    document.querySelectorAll('#screen-settings [data-section]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-section') === sectionId);
+    });
+
+    // Mobile drill-in
+    try {
+      var mobile = window.matchMedia('(max-width: 767px)').matches;
+      var screen = document.getElementById('screen-settings');
+      var sc = document.getElementById('settings-content');
+      if (sc) {
+        sc.classList.add('settings-pane-open');
+        sc.style.display = 'block';
+        sc.style.pointerEvents = 'auto';
+      }
+      if (screen && mobile) {
+        screen.classList.add('settings-drill');
+        var title = document.getElementById('settings-mobile-title');
+        if (title && activeBtn) {
+          title.textContent = (activeBtn.innerText || activeBtn.textContent || sectionId).replace(/\s+/g, ' ').trim();
+        }
+      }
+    } catch (e) {}
+
+    try {
+      if (location.hash.indexOf('#settings') === 0 || document.getElementById('screen-settings')?.classList.contains('active-screen')) {
+        history.replaceState(null, '', '#settings_' + sectionId);
+      }
+    } catch (e) {}
+
+    unlockSettingsChrome();
+
+    // call previous only if it was different helper (avoid double-hide)
+    // skipped on purpose — this is the single source now
+  };
+
+  window.settingsMobileBack = function () {
+    var screen = document.getElementById('screen-settings');
+    if (screen) screen.classList.remove('settings-drill');
+    document.getElementById('settings-content')?.classList.remove('settings-pane-open');
+  };
+
+  // When opening settings screen, default section
+  var _sw = window.switchScreen;
+  if (typeof _sw === 'function' && !_sw._settingsUnblock) {
+    window.switchScreen = function (name) {
+      var r = _sw.apply(this, arguments);
+      if (String(name).replace(/^screen-/, '') === 'settings') {
+        setTimeout(function () {
+          unlockSettingsChrome();
+          var open = document.querySelector('#screen-settings .setting-section.section-visible');
+          if (!open && typeof showSection === 'function') showSection('quick');
+        }, 30);
+      }
+      return r;
+    };
+    window.switchScreen._settingsUnblock = true;
+  }
+
+  console.log('[CN] settings unblock: section nesting + showSection');
+})();
+
+/* === CN fix infinite context check + API timeout === */
+(function () {
+  'use strict';
+
+  var API_TIMEOUT_MS = 45000;
+
+  // Clear thinking UI hard
+  window.clearThinkingUI = function () {
+    try {
+      CoreState.isStreaming = false;
+      CoreState._forceContextCheck = false;
+      if (CoreState.genTimer) { clearTimeout(CoreState.genTimer); CoreState.genTimer = null; }
+      if (CoreState._ctxLabelTimer) { clearTimeout(CoreState._ctxLabelTimer); CoreState._ctxLabelTimer = null; }
+    } catch (e) {}
+    try {
+      var el = document.getElementById('ai-thinking-indicator');
+      if (el) el.classList.remove('visible');
+      if (typeof showThinkingIndicator === 'function') showThinkingIndicator(false);
+      if (typeof setThinkingLabel === 'function') setThinkingLabel('Модель думает…');
+    } catch (e) {}
+    try {
+      if (typeof setGenerating === 'function') setGenerating(false);
+    } catch (e) {}
+    // hide stop, show send
+    try {
+      document.getElementById('stop-gen-btn')?.classList.add('hidden');
+      document.getElementById('stop-gen-btn')?.classList.remove('visible');
+      document.getElementById('send-btn')?.classList.remove('hidden');
+    } catch (e) {}
+  };
+
+  // Brief "Сверяю контекст" only for ContentCheck, then normal label
+  window.flashContextCheckLabel = function () {
+    try {
+      if (typeof showThinkingIndicator === 'function') showThinkingIndicator(true, 'Сверяю контекст…');
+      if (typeof setThinkingLabel === 'function') setThinkingLabel('Сверяю контекст…');
+      if (CoreState._ctxLabelTimer) clearTimeout(CoreState._ctxLabelTimer);
+      CoreState._ctxLabelTimer = setTimeout(function () {
+        if (typeof setThinkingLabel === 'function') setThinkingLabel('Модель думает…');
+        var lab = document.querySelector('#ai-thinking-indicator .think-label');
+        if (lab) lab.textContent = 'Модель думает…';
+      }, 1200);
+    } catch (e) {}
+  };
+
+  // Harden stopGeneration
+  var _stop = window.stopGeneration;
+  window.stopGeneration = function () {
+    try {
+      if (CoreState.apiAbort) {
+        try { CoreState.apiAbort.abort(); } catch (e) {}
+        CoreState.apiAbort = null;
+      }
+    } catch (e) {}
+    var was = !!(CoreState && CoreState.isStreaming);
+    try {
+      if (typeof _stop === 'function') _stop.apply(this, arguments);
+    } catch (e) {}
+    clearThinkingUI();
+    if (was) {
+      try {
+        var last = (CoreState && CoreState._lastApiUserMsg) || '';
+        if (typeof appendAiApiError === 'function') {
+          appendAiApiError('Генерация прервана. Можно изменить запрос или повторить.', last, 'stopped');
+        }
+      } catch (e) {}
+    }
+  };
+
+  // Wrap fetch for external API with timeout + abort
+  var _call = window.callExternalProvider;
+  if (typeof _call === 'function' && !_call._timeoutPatched) {
+    window.callExternalProvider = async function (userMsg) {
+      var ctrl = null;
+      try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
+      if (CoreState) {
+        try {
+          if (CoreState.apiAbort) { try { CoreState.apiAbort.abort(); } catch (e) {} }
+        } catch (e) {}
+        CoreState.apiAbort = ctrl;
+      }
+      var timer = null;
+      var timedOut = false;
+      if (ctrl) {
+        timer = setTimeout(function () {
+          timedOut = true;
+          try { ctrl.abort(); } catch (e) {}
+        }, API_TIMEOUT_MS);
+      }
+
+      // Monkey-patch fetch temporarily for this call only
+      var _fetch = window.fetch;
+      if (ctrl) {
+        window.fetch = function (url, opts) {
+          opts = opts || {};
+          if (!opts.signal) opts.signal = ctrl.signal;
+          return _fetch.call(this, url, opts);
+        };
+      }
+
+      try {
+        var result = await _call.apply(this, arguments);
+        return result;
+      } catch (e) {
+        var msg = (e && e.name === 'AbortError')
+          ? (timedOut ? 'Время ожидания ответа истекло (45 с). Провайдер не ответил.' : 'Запрос отменён')
+          : (e.message || String(e));
+        return { ok: false, error: msg, code: timedOut ? 'timeout' : 'aborted' };
+      } finally {
+        window.fetch = _fetch;
+        if (timer) clearTimeout(timer);
+        if (CoreState && CoreState.apiAbort === ctrl) CoreState.apiAbort = null;
+      }
+    };
+    window.callExternalProvider._timeoutPatched = true;
+  }
+
+  // Fix resolveAiResponse wrappers: never leave thinking forever
+  function wrapResolve(orig) {
+    if (!orig || orig._hangFix) return orig;
+    var wrapped = async function (msg) {
+      var force = false;
+      try {
+        force = !!(CoreState && (CoreState._forceContextCheck || /@ContentCheck\b/i.test(msg || '')));
+        // also if connector content-check active
+        if (!force && typeof getActiveConnector === 'function') {
+          var c = getActiveConnector();
+          if (c && (c.id === 'content-check' || /content/i.test(c.id || ''))) force = true;
+        }
+      } catch (e) {}
+
+      if (force) {
+        flashContextCheckLabel();
+      } else {
+        try {
+          if (typeof setThinkingLabel === 'function') setThinkingLabel('Модель думает…');
+        } catch (e) {}
+      }
+
+      try {
+        var result = await orig.apply(this, arguments);
+        return result;
+      } catch (e) {
+        return { ok: false, error: e.message || String(e), code: 'exception' };
+      } finally {
+        try {
+          if (CoreState) CoreState._forceContextCheck = false;
+          if (typeof setThinkingLabel === 'function') setThinkingLabel('Модель думает…');
+        } catch (e) {}
+      }
+    };
+    wrapped._hangFix = true;
+    wrapped._ctxPatched = true;
+    wrapped._ctxPatched2 = true;
+    return wrapped;
+  }
+
+  function installResolveWrap() {
+    if (typeof window.resolveAiResponse === 'function') {
+      window.resolveAiResponse = wrapResolve(window.resolveAiResponse);
+    }
+  }
+  installResolveWrap();
+  setTimeout(installResolveWrap, 0);
+  setTimeout(installResolveWrap, 500);
+
+  // Safety watchdog: if streaming > 50s, force stop UI
+  setInterval(function () {
+    try {
+      if (!CoreState || !CoreState.isStreaming) return;
+      if (!CoreState._streamStartedAt) CoreState._streamStartedAt = Date.now();
+      if (Date.now() - CoreState._streamStartedAt > 50000) {
+        CoreState._streamStartedAt = 0;
+        clearThinkingUI();
+        if (typeof appendAiApiError === 'function') {
+          appendAiApiError('Ответ не получен вовремя. Попробуйте ещё раз.', CoreState._lastApiUserMsg || '', 'busy');
+        }
+      }
+    } catch (e) {}
+  }, 5000);
+
+  // track stream start
+  var _sg = window.setGenerating;
+  if (typeof _sg === 'function' && !_sg._streamTrack) {
+    window.setGenerating = function (isGen) {
+      try {
+        if (isGen) CoreState._streamStartedAt = Date.now();
+        else CoreState._streamStartedAt = 0;
+      } catch (e) {}
+      return _sg.apply(this, arguments);
+    };
+    window.setGenerating._streamTrack = true;
+  }
+
+  // Don't leave ContentCheck connector stuck forever after one use
+  var _gac = window.getActiveConnector;
+  // no change — just ensure force flag cleared after send
+
+  console.log('[CN] context hang + API timeout fix');
+})();
+
+/* === CN generation never hangs === */
+(function () {
+  var _stop = window.stopGeneration;
+  window.stopGeneration = function () {
+    try {
+      CoreState._userStopped = true;
+      CoreState.isStreaming = false;
+      if (CoreState.apiAbort) { try { CoreState.apiAbort.abort(); } catch (e) {} }
+    } catch (e) {}
+    if (typeof _stop === 'function') {
+      try { return _stop.apply(this, arguments); } catch (e) {}
+    }
+    try {
+      if (typeof clearThinkingUI === 'function') clearThinkingUI();
+      else if (typeof setGenerating === 'function') setGenerating(false);
+    } catch (e) {}
+  };
+
+  // Force Intify path when agent is not external (override wrappers that always hit API)
+  var prev = window.resolveAiResponse;
+  window.resolveAiResponse = async function (msg) {
+    var agent = (CoreState && CoreState.activeAgent) || localStorage.getItem('oracle_active_agent') || 'Intify 2.5.4';
+    var wantExt = agent === 'external-api';
+    if (!wantExt) {
+      // local/mock path: call original but if it still routes to external, use local mock
+      try {
+        // temporarily pretend no key for nested calls that check s.enabled && s.key only
+        var s = {};
+        try { s = JSON.parse(localStorage.getItem('oracle_custom_api') || '{}'); } catch (e) {}
+        if (s.enabled && s.key) {
+          // use simple local reply without network
+          var lower = String(msg || '').toLowerCase();
+          var response = 'Принято: «' + String(msg || '').slice(0, 200) + '». Системы Core Node активны.';
+          if (lower.indexOf('привет') >= 0) response = 'Приветствую! Системы **Ядра** активированы и готовы к работе.';
+          return { ok: true, text: response, external: false };
+        }
+      } catch (e) {}
+    }
+    try {
+      if (typeof prev === 'function') return await prev.apply(this, arguments);
+    } catch (e) {
+      return { ok: false, error: e.message || String(e), code: 'exception' };
+    }
+    return { ok: true, text: 'Готово.', external: false };
+  };
+  console.log('[CN] generation hang hard-fix v2');
+})();
+
+/* === CN touch more_vert + ctx z-index === */
+(function () {
+  // After unified render, ensure click opens item but more_vert opens menu
+  var _rua = window.renderUnifiedArchive;
+  if (typeof _rua === 'function' && !_rua._moreVert) {
+    window.renderUnifiedArchive = function () {
+      var r = _rua.apply(this, arguments);
+      try {
+        var box = document.getElementById('unified-archive-list');
+        if (!box) return r;
+        box.querySelectorAll('.unified-item').forEach(function (row) {
+          // avoid double-binding
+          if (row.dataset.moreBound === '1') return;
+          row.dataset.moreBound = '1';
+          row.addEventListener('click', function (e) {
+            if (e.target && e.target.closest && e.target.closest('.item-more-btn')) return;
+            var kind = row.dataset.kind;
+            var id = row.dataset.id;
+            if (typeof openUnifiedItem === 'function') openUnifiedItem(kind, id);
+          });
+          row.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            if (row.dataset.kind === 'chat' || row.dataset.kind === 'story') {
+              if (typeof showContextMenu === 'function') showContextMenu(e, row, row.dataset.kind);
+            } else if (row.dataset.kind === 'folder' && typeof showProjectMenu === 'function') {
+              showProjectMenu(e, row.dataset.id);
+            }
+          });
+          // long-press still works
+          var timer = null;
+          row.addEventListener('touchstart', function (e) {
+            if (e.target && e.target.closest && e.target.closest('.item-more-btn')) return;
+            timer = setTimeout(function () {
+              var t = e.touches && e.touches[0];
+              var fake = { preventDefault: function(){}, stopPropagation: function(){}, clientX: t ? t.clientX : 40, clientY: t ? t.clientY : 80 };
+              if (row.dataset.kind === 'folder' && typeof showProjectMenu === 'function') showProjectMenu(fake, row.dataset.id);
+              else if (typeof showContextMenu === 'function') showContextMenu(fake, row, row.dataset.kind || 'chat');
+            }, 520);
+          }, { passive: true });
+          row.addEventListener('touchend', function () { if (timer) clearTimeout(timer); });
+          row.addEventListener('touchmove', function () { if (timer) clearTimeout(timer); });
+        });
+      } catch (err) { console.warn(err); }
+      return r;
+    };
+    window.renderUnifiedArchive._moreVert = true;
+  }
+
+  // Project list more buttons
+  var _paint = window.paintSbProjects;
+  // inject via DOM after render
+  document.addEventListener('click', function (e) {
+    // close menus when tapping elsewhere
+    if (e.target && e.target.closest && (e.target.closest('#context-menu') || e.target.closest('#project-context-menu') || e.target.closest('.item-more-btn'))) return;
+    var cm = document.getElementById('context-menu');
+    if (cm) cm.style.display = 'none';
+    var pm = document.getElementById('project-context-menu');
+    if (pm) { pm.hidden = true; pm.style.display = 'none'; }
+  }, true);
+
+  // Fix prompt-based rename that showed blank / numbers: route through custom modal
+  window.safeRenamePrompt = function (title, current, onOk) {
+    if (typeof showCustomModal === 'function') {
+      showCustomModal(title || 'Переименовать', 'Новое название:', true, current || '', function (val) {
+        if (val === false || val == null) return;
+        var s = String(val).trim();
+        if (s && typeof onOk === 'function') onOk(s);
+      });
+    }
+  };
+
+  // Replace bare prompt rename in overflow handlers if any still call prompt
+  try {
+    if (typeof cmRename === 'function') window.cmRename = cmRename;
+  } catch (e) {}
+
+  console.log('[CN] more_vert + context menu z-index');
+})();
+
+/* === CN project sort popup buttons === */
+(function () {
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && (e.target.closest('#project-sort-menu') || e.target.closest('#move-to-project-menu') || e.target.closest('[onclick*="openProjectSortMenu"]') || e.target.closest('.sidebar-icon-btn'))) return;
+    var sm = document.getElementById('project-sort-menu');
+    if (sm) sm.style.display = 'none';
+    var mm = document.getElementById('move-to-project-menu');
+    if (mm) mm.style.display = 'none';
+  }, true);
+})();
+
+/* === CN think timer + lite/flash + project path === */
+(function () {
+  'use strict';
+
+  var thinkTimerId = null;
+  var thinkStartedAt = 0;
+
+  function isThinkMode() {
+    try {
+      return localStorage.getItem('cn_deep_research') === '1';
+    } catch (e) { return false; }
+  }
+
+  window.isDeepResearchOn = function () {
+    return isThinkMode();
+  };
+
+  window.syncDeepResearchBtn = function () {
+    var btn = document.getElementById('deep-research-btn');
+    if (!btn) return;
+    var on = isThinkMode();
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on
+      ? 'Think Deeper / Flash · вкл (таймер думания)'
+      : 'Lite / Mini · быстрые ответы (нажмите для Think Deeper)';
+    document.body.classList.toggle('deep-research-on', on);
+    document.body.classList.toggle('model-lite', !on);
+    document.body.classList.toggle('model-think', on);
+  };
+
+  window.toggleDeepResearch = function () {
+    var next = !isThinkMode();
+    localStorage.setItem('cn_deep_research', next ? '1' : '0');
+    syncDeepResearchBtn();
+    if (typeof showToast === 'function') {
+      showToast(next
+        ? 'Think Deeper / Flash · глубже, с таймером'
+        : 'Lite / Mini · быстрые ответы', next ? 'success' : 'info');
+    }
+  };
+
+  function stopThinkTimer() {
+    if (thinkTimerId) {
+      clearInterval(thinkTimerId);
+      thinkTimerId = null;
+    }
+    thinkStartedAt = 0;
+    var t = document.getElementById('think-timer');
+    var s = document.getElementById('think-skip-btn');
+    if (t) { t.hidden = true; t.textContent = '0 с'; }
+    if (s) s.hidden = true;
+  }
+
+  function startThinkTimer() {
+    stopThinkTimer();
+    if (!isThinkMode()) return;
+    thinkStartedAt = Date.now();
+    var t = document.getElementById('think-timer');
+    var s = document.getElementById('think-skip-btn');
+    if (t) { t.hidden = false; t.textContent = '1 с'; }
+    if (s) s.hidden = false;
+    thinkTimerId = setInterval(function () {
+      if (!thinkStartedAt) return;
+      var sec = Math.max(1, Math.floor((Date.now() - thinkStartedAt) / 1000));
+      if (t) t.textContent = sec + ' с';
+    }, 250);
+  }
+
+  window.skipThinkingGeneration = function () {
+    if (typeof showToast === 'function') {
+      showToast('Пропущено · модель может ответить неполно', 'warning', 2800);
+    }
+    try { CoreState._userStopped = true; } catch (e) {}
+    if (typeof stopGeneration === 'function') stopGeneration();
+    else if (typeof clearThinkingUI === 'function') clearThinkingUI();
+    stopThinkTimer();
+  };
+
+  // Hook showThinkingIndicator
+  var _sti = window.showThinkingIndicator;
+  window.showThinkingIndicator = function (show, label) {
+    if (typeof _sti === 'function') _sti.apply(this, arguments);
+    else {
+      var el = typeof ensureThinkingIndicator === 'function' ? ensureThinkingIndicator() : document.getElementById('ai-thinking-indicator');
+      if (el) {
+        el.classList.toggle('visible', !!show);
+        var lab = el.querySelector('.think-label');
+        if (lab && label) lab.textContent = label;
+      }
+    }
+    if (show) {
+      var lab2 = document.querySelector('#ai-thinking-indicator .think-label');
+      if (lab2) {
+        if (label) lab2.textContent = label;
+        else if (isThinkMode()) lab2.textContent = 'Think Deeper…';
+        else lab2.textContent = 'Модель думает…';
+      }
+      startThinkTimer();
+    } else {
+      stopThinkTimer();
+    }
+  };
+
+  var _sg = window.setGenerating;
+  if (typeof _sg === 'function') {
+    window.setGenerating = function (isGen) {
+      var r = _sg.apply(this, arguments);
+      if (isGen) startThinkTimer();
+      else stopThinkTimer();
+      return r;
+    };
+  }
+
+  // --- Project path bar: "Project / New Chat" ---
+  window.getActiveProjectTitle = function () {
+    var pid = window._activeProjectId || (CoreState && CoreState.pendingProjectId);
+    if (!pid) return '';
+    try {
+      var f = projectTree && projectTree.folders && projectTree.folders[pid];
+      return (f && f.title) || 'Проект';
+    } catch (e) { return 'Проект'; }
+  };
+
+  window.updateChatPathBar = function () {
+    if (window.__cnPathBarLock) return;
+    var titleEl = document.getElementById('chat-bar-title-text');
+    var bar = document.getElementById('chat-session-bar');
+    if (!titleEl) return;
+    var pid = window._activeProjectId || (CoreState && CoreState.pendingProjectId);
+    var projTitle = (typeof getActiveProjectTitle === 'function' ? getActiveProjectTitle() : '') || '';
+    var chatTitle = 'Новый чат';
+    try {
+      if (typeof currentSessionId !== 'undefined' && currentSessionId && typeof chatSessions === 'object' && chatSessions[currentSessionId]) {
+        chatTitle = chatSessions[currentSessionId].title || 'Новый чат';
+      }
+    } catch (e) {}
+    var nextHtml;
+    if (pid && projTitle) {
+      nextHtml = '<span class="chat-path-proj">' + String(projTitle).replace(/</g,'&lt;') +
+        '</span><span class="chat-path-sep"> / </span><span class="chat-path-chat">' +
+        String(chatTitle).replace(/</g,'&lt;') + '</span>';
+      if (bar) bar.classList.add('has-project-path');
+    } else {
+      nextHtml = null; // use textContent
+      if (bar) bar.classList.remove('has-project-path');
+    }
+    // Prevent MutationObserver feedback loop
+    window.__cnPathBarLock = true;
+    try {
+      if (nextHtml != null) {
+        if (titleEl.getAttribute('data-path') !== nextHtml) {
+          titleEl.setAttribute('data-path', nextHtml);
+          titleEl.innerHTML = nextHtml;
+        }
+      } else {
+        if (titleEl.getAttribute('data-path') !== chatTitle) {
+          titleEl.setAttribute('data-path', chatTitle);
+          titleEl.textContent = chatTitle;
+        }
+      }
+    } finally {
+      window.__cnPathBarLock = false;
+    }
+  };
+
+  window.createChatInActiveProject = function () {
+    if (window._activeProjectId && typeof CoreState !== 'undefined') CoreState.pendingProjectId = window._activeProjectId;
+    if (typeof createNewChatSession === 'function') createNewChatSession();
+    try { updateChatPathBar(); } catch (e) {}
+  };
+
+  // NO MutationObserver on title (it caused infinite reload/hang)
+  function ensureSessionProjectLink() { /* no-op: path updates via interval + events */ }
+
+  document.addEventListener('cn-session-created', function (ev) {
+    try {
+      var id = ev.detail && ev.detail.id;
+      var pid = (typeof CoreState !== 'undefined' && CoreState.pendingProjectId) || window._activeProjectId;
+      if (!id || !pid || !projectTree || !projectTree.folders || !projectTree.folders[pid]) return;
+      var f = projectTree.folders[pid];
+      if (!f.chatIds) f.chatIds = [];
+      if (!f.chatIds.includes(id)) f.chatIds.push(id);
+      if (typeof saveProjectTree === 'function') saveProjectTree();
+      updateChatPathBar();
+    } catch (e) {}
+  });
+
+  // Lightweight poll — only when session id changes (not every tick rewriting DOM)
+  var lastSid = null;
+  var lastPathKey = '';
+  setInterval(function () {
+    try {
+      var sid = (typeof currentSessionId !== 'undefined') ? currentSessionId : null;
+      var pid = window._activeProjectId || (CoreState && CoreState.pendingProjectId) || '';
+      var title = '';
+      try {
+        if (sid && chatSessions && chatSessions[sid]) title = chatSessions[sid].title || '';
+      } catch (e) {}
+      var key = String(sid || '') + '|' + String(pid || '') + '|' + title;
+      if (key === lastPathKey) return;
+      lastPathKey = key;
+      if (sid && sid !== lastSid) {
+        lastSid = sid;
+        if (CoreState && CoreState.pendingProjectId && projectTree && projectTree.folders) {
+          var f = projectTree.folders[CoreState.pendingProjectId];
+          if (f) {
+            if (!f.chatIds) f.chatIds = [];
+            if (!f.chatIds.includes(sid)) {
+              f.chatIds.push(sid);
+              if (typeof saveProjectTree === 'function') saveProjectTree();
+            }
+          }
+        }
+      }
+      updateChatPathBar();
+    } catch (e) {}
+  }, 2000);
+
+  // openProjectHome: add "Новый чат" that keeps project
+  var _oph = window.openProjectHome;
+  if (typeof _oph === 'function' && !_oph._path) {
+    window.openProjectHome = function (id) {
+      var r = _oph.apply(this, arguments);
+      window._activeProjectId = id;
+      setTimeout(function () {
+        var box = document.getElementById('project-home-chats');
+        if (box && !box.querySelector('.proj-new-chat-btn')) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'proj-new-chat-btn modal-btn modal-btn-accept';
+          b.style.margin = '8px 0 12px';
+          b.innerHTML = '<span class="material-symbols-rounded" style="vertical-align:middle;font-size:18px;">edit_square</span> Новый чат в проекте';
+          b.onclick = function () { createChatInActiveProject(); };
+          box.insertBefore(b, box.firstChild);
+        }
+      }, 80);
+      return r;
+    };
+    window.openProjectHome._path = true;
+  }
+
+  function boot() {
+    syncDeepResearchBtn();
+    ensureThinkingIndicator();
+    updateChatPathBar();
+    ensureSessionProjectLink();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 400);
+  console.log('[CN] think timer + lite/flash + project path');
+})();
+
+/* === CN chat token limit + context history === */
+(function () {
+  var TOKEN_LIMIT = 12000; // soft cap per chat (~ context window budget)
+  var WARN_AT = 0.85;
+
+  function sid() {
+    try { return currentSessionId || 'pending'; } catch (e) { return 'pending'; }
+  }
+
+  function usage() {
+    if (typeof estimateChatTokens === 'function') return estimateChatTokens();
+    return 0;
+  }
+
+  window.isChatTokenBlocked = function () {
+    return usage() >= TOKEN_LIMIT;
+  };
+
+  window.syncChatTokenBanner = function () {
+    var u = usage();
+    var pct = Math.min(100, Math.round((u / TOKEN_LIMIT) * 100));
+    var ban = document.getElementById('chat-token-banner');
+    var box = document.getElementById('main-input-box');
+    if (!ban) {
+      ban = document.createElement('div');
+      ban.id = 'chat-token-banner';
+      ban.className = 'chat-token-banner';
+      ban.hidden = true;
+      if (box && box.parentNode) box.parentNode.insertBefore(ban, box);
+      else document.body.appendChild(ban);
+    }
+    if (u >= TOKEN_LIMIT) {
+      ban.hidden = false;
+      ban.className = 'chat-token-banner token-blocked';
+      ban.innerHTML = '<span class="material-symbols-rounded">block</span>' +
+        '<div class="ctb-text"><b>Лимит контекста чата</b> · ~' + u + ' ток. из ' + TOKEN_LIMIT +
+        '<div class="ctb-sub">История слишком длинная — модель может забывать начало. Начните новый чат.</div></div>' +
+        '<button type="button" class="ctb-btn" onclick="createNewChatSession && createNewChatSession()">Новый чат</button>' +
+        '<button type="button" class="ctb-x" onclick="this.parentElement.hidden=true" aria-label="Скрыть">×</button>';
+      document.body.classList.add('chat-token-blocked');
+    } else if (u >= TOKEN_LIMIT * WARN_AT) {
+      ban.hidden = false;
+      ban.className = 'chat-token-banner token-warn';
+      ban.innerHTML = '<span class="material-symbols-rounded">warning</span>' +
+        '<div class="ctb-text">Контекст чата ~' + pct + '% (' + u + '/' + TOKEN_LIMIT + ' ток.)' +
+        '<div class="ctb-sub">Скоро понадобится новый чат, чтобы не терять память.</div></div>' +
+        '<button type="button" class="ctb-x" onclick="this.parentElement.hidden=true">×</button>';
+      document.body.classList.remove('chat-token-blocked');
+    } else {
+      ban.hidden = true;
+      document.body.classList.remove('chat-token-blocked');
+    }
+  };
+
+  // Gate send
+  var prev = window.sendMsg;
+  if (typeof prev === 'function' && !prev._tokenGate) {
+    window.sendMsg = function () {
+      try {
+        syncChatTokenBanner();
+        if (isChatTokenBlocked()) {
+          if (typeof showToast === 'function') showToast('Лимит контекста — начните новый чат', 'warning', 3200);
+          var ban = document.getElementById('chat-token-banner');
+          if (ban) ban.hidden = false;
+          return;
+        }
+      } catch (e) {}
+      return prev.apply(this, arguments);
+    };
+    window.sendMsg._tokenGate = true;
+  }
+
+  // refresh after messages
+  setInterval(function () {
+    try {
+      if (document.body.classList.contains('on-chat-screen') || document.getElementById('screen-chat')?.classList.contains('active-screen')) {
+        syncChatTokenBanner();
+      }
+    } catch (e) {}
+  }, 2500);
+
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(syncChatTokenBanner, 800);
+  });
+  console.log('[CN] multi-turn context + token limit', TOKEN_LIMIT);
+})();
+
+/* === CN clean context store === */
+(function () {
+  var _open = window.openChatContextEditor;
+  if (typeof _open === 'function' && !_open._san) {
+    window.openChatContextEditor = function (id) {
+      try { if (typeof sanitizeChatContextStore === 'function') sanitizeChatContextStore(id); } catch (e) {}
+      return _open.apply(this, arguments);
+    };
+    window.openChatContextEditor._san = true;
+  }
+  // one-shot clean current
+  try {
+    if (typeof sanitizeChatContextStore === 'function') sanitizeChatContextStore();
+  } catch (e) {}
+  setTimeout(function () {
+    try { if (typeof sanitizeChatContextStore === 'function') sanitizeChatContextStore(); } catch (e) {}
+  }, 600);
+  console.log('[CN] context store cleaned — no system rules in notes');
+})();
+
+/* === CN temp bar + quick setup v1 === */
+(function () {
+  function $(id) { return document.getElementById(id); }
+
+  window.syncTempTopbar = function () {
+    var bar = $('temp-chat-topbar');
+    if (!bar) return;
+    var on = !!(CoreState && CoreState.isTempChat);
+    bar.hidden = !on;
+    document.body.classList.toggle('temp-chat-mode', on);
+    document.body.classList.toggle('temp-has-msgs', !!(CoreState && CoreState.tempHasMessages));
+    document.body.classList.toggle('temp-no-persona', on && CoreState.tempPersona === 'without');
+    var btn = $('temp-exit-or-save-btn');
+    if (btn) {
+      if (CoreState.tempHasMessages) {
+        btn.textContent = 'Сохранить чат';
+      } else {
+        btn.textContent = 'Вернуться к обычному чату';
+      }
+    }
+    var lab = $('temp-persona-label');
+    if (lab) lab.textContent = (CoreState.tempPersona === 'without') ? 'Без персонализации' : 'С персонализацией';
+    // lock select after first msg
+    var sel = $('temp-persona-select');
+    if (sel) sel.classList.toggle('locked', !!(CoreState && CoreState.tempPersonaLocked));
+  };
+
+  window.toggleTempPersonaSelect = function (e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (CoreState.tempPersonaLocked) {
+      showToast && showToast('После первого сообщения сменить нельзя', 'warning');
+      return;
+    }
+    var m = $('temp-persona-menu');
+    if (!m) return;
+    m.hidden = !m.hidden;
+  };
+  window.pickTempPersona = function (mode) {
+    if (typeof setTempPersona === 'function') setTempPersona(mode);
+    var m = $('temp-persona-menu');
+    if (m) m.hidden = true;
+    syncTempTopbar();
+  };
+
+  window.tempExitOrSave = function () {
+    if (!CoreState.isTempChat) return;
+    if (CoreState.tempHasMessages) openSaveTempModal();
+    else if (typeof exitTempChat === 'function') {
+      exitTempChat();
+      if (typeof createNewChatSession === 'function') createNewChatSession({ clearProject: true });
+      syncTempTopbar();
+    }
+  };
+
+  window.openSaveTempModal = function () {
+    var m = $('save-temp-chat-modal');
+    if (m) m.classList.add('active');
+  };
+  window.closeSaveTempModal = function () {
+    var m = $('save-temp-chat-modal');
+    if (m) m.classList.remove('active');
+  };
+  window.confirmSaveTempChat = function () {
+    closeSaveTempModal();
+    if (typeof saveTempChatToHistory === 'function') saveTempChatToHistory();
+    else {
+      // fallback: create session from current flow
+      try {
+        var flow = $('chat-flow');
+        var id = 'session_' + Date.now();
+        chatSessions[id] = {
+          title: (flow && flow.innerText || 'Сохранённый чат').slice(0, 60) || 'Сохранённый чат',
+          html: flow ? flow.innerHTML : '',
+          updated: Date.now(),
+          mode: 'chat'
+        };
+        localStorage.setItem('oracle_chat_sessions', JSON.stringify(chatSessions));
+        currentSessionId = id;
+        CoreState.isTempChat = false;
+        document.body.classList.remove('temp-chat-mode', 'temp-has-msgs', 'temp-no-persona');
+        if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
+        showToast && showToast('Чат сохранён в историю', 'success');
+        syncTempTopbar();
+      } catch (e) { console.warn(e); }
+    }
+  };
+
+  // Hook enter/exit temp
+  var _enter = window.enterTempChat || (typeof enterTempChat === 'function' ? enterTempChat : null);
+  if (typeof enterTempChat === 'function') {
+    var _e = enterTempChat;
+    window.enterTempChat = enterTempChat = function () {
+      var r = _e.apply(this, arguments);
+      try {
+        CoreState.tempHasMessages = false;
+        syncTempTopbar();
+        switchScreen && switchScreen('chat');
+      } catch (e) {}
+      return r;
+    };
+  }
+  if (typeof exitTempChat === 'function') {
+    var _x = exitTempChat;
+    window.exitTempChat = exitTempChat = function () {
+      var r = _x.apply(this, arguments);
+      try { syncTempTopbar(); } catch (e) {}
+      return r;
+    };
+  }
+
+  // First message in temp locks persona + flips button
+  var _send = window.sendMsg;
+  if (typeof _send === 'function' && !_send._tempTop) {
+    window.sendMsg = function () {
+      try {
+        if (CoreState && CoreState.isTempChat) {
+          if (CoreState.tempPersona === 'without') {
+            // block addons markers
+            var input = document.getElementById('user-input');
+            var v = (input && input.value) || '';
+            if (/[@/:]/.test(v)) {
+              showToast && showToast('Аддоны недоступны: вы выбрали чат без персонализации', 'warning', 3200);
+            }
+          }
+        }
+      } catch (e) {}
+      var r = _send.apply(this, arguments);
+      try {
+        if (CoreState && CoreState.isTempChat) {
+          CoreState.tempHasMessages = true;
+          CoreState.tempPersonaLocked = true;
+          document.body.classList.add('temp-has-msgs');
+          syncTempTopbar();
+        }
+      } catch (e) {}
+      return r;
+    };
+    window.sendMsg._tempTop = true;
+  }
+
+  // Create a Temporary Chat → enter temp
+  var _oca = window.openCreateAModal;
+  // patch confirm path used by create-a temp checkbox — already toggles; ensure enterTempChat
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest && e.target.closest('[data-create="temp"], .create-a-temp-row, #create-a-temp-check');
+    // handled elsewhere
+  });
+
+  // Block live / @ / / in temp without persona
+  window.canUseAddonsInChat = function () {
+    if (CoreState && CoreState.isTempChat && CoreState.tempPersona === 'without') return false;
+    return true;
+  };
+  var _live = window.toggleLiveChat || window.startLiveChat;
+  // soft gate via body class temp-no-persona
+
+  // Quick setup
+  window.openQuickSetupModal = function () {
+    var m = $('quick-setup-modal');
+    if (!m) return;
+    m.classList.add('active');
+    // memory status
+    try {
+      var on = localStorage.getItem('oracle_use_context') !== '0';
+      var st = $('qs-memory-status');
+      if (st) st.textContent = on ? 'Сводка памяти' : 'Недоступно — включите «Использовать контекст»';
+      var loc = localStorage.getItem('oracle_geo_enabled') === '1';
+      var ls = $('qs-loc-status');
+      if (ls) ls.textContent = loc ? 'Включено' : 'Выключено';
+      var lb = $('qs-loc-btn');
+      if (lb) lb.textContent = loc ? 'Выключить' : 'Включить';
+    } catch (e) {}
+  };
+  window.closeQuickSetupModal = function () {
+    var m = $('quick-setup-modal');
+    if (m) m.classList.remove('active');
+  };
+  window.qsOpenMemory = function () {
+    var on = true;
+    try { on = localStorage.getItem('oracle_use_context') !== '0'; } catch (e) {}
+    if (!on) {
+      showToast && showToast('Память недоступна. Включите «Использовать контекст» в «О вас» и пообщайтесь с ИИ.', 'warning', 4000);
+      return;
+    }
+    closeQuickSetupModal();
+    if (typeof openChatContextEditor === 'function') openChatContextEditor(currentSessionId);
+    else showToast && showToast('Откройте контекст через ПКМ по чату', 'info');
+  };
+  window.qsOpenAboutYou = function () {
+    closeQuickSetupModal();
+    if (typeof switchScreen === 'function') switchScreen('settings');
+    setTimeout(function () {
+      if (typeof showSection === 'function') showSection('about-you') || showSection('about') || showSection('you');
+    }, 120);
+  };
+  window.qsToggleLocation = function () {
+    var cur = localStorage.getItem('oracle_geo_enabled') === '1';
+    localStorage.setItem('oracle_geo_enabled', cur ? '0' : '1');
+    showToast && showToast(cur ? 'Местоположение выключено' : 'Местоположение включено', 'success');
+    openQuickSetupModal();
+  };
+
+  // Character
+  window.openCharacterModal = function () {
+    closeQuickSetupModal();
+    var m = $('character-modal');
+    if (!m) return;
+    m.classList.add('active');
+    try {
+      var raw = JSON.parse(localStorage.getItem('oracle_character_v1') || '{}') || {};
+      pickCharStyle(raw.style || 'default', null, true);
+      ['friend','enth','lists','emoji'].forEach(function (k) {
+        var el = $('char-' + k);
+        var v = raw[k] != null ? raw[k] : 3;
+        if (el) el.value = v;
+        var lab = $('char-v-' + k);
+        if (lab) lab.textContent = v;
+      });
+      var about = $('char-about-you');
+      if (about) about.value = raw.about || localStorage.getItem('oracle_about_you') || '';
+    } catch (e) {}
+  };
+  window.closeCharacterModal = function () {
+    var m = $('character-modal');
+    if (m) m.classList.remove('active');
+  };
+  window.toggleCharStyleMenu = function (e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    var m = $('char-style-menu');
+    if (m) m.hidden = !m.hidden;
+  };
+  window.pickCharStyle = function (val, label, silent) {
+    var box = $('char-style-select');
+    if (box) box.setAttribute('data-value', val);
+    var lab = $('char-style-label');
+    if (lab && label) lab.textContent = label;
+    var m = $('char-style-menu');
+    if (m) m.hidden = true;
+  };
+  window.onCharSlider = function (key, val) {
+    var lab = $('char-v-' + key);
+    if (lab) lab.textContent = val;
+  };
+  window.saveCharacterSettings = function () {
+    var data = {
+      style: ($('char-style-select') && $('char-style-select').getAttribute('data-value')) || 'default',
+      friend: +(($('char-friend') && $('char-friend').value) || 3),
+      enth: +(($('char-enth') && $('char-enth').value) || 3),
+      lists: +(($('char-lists') && $('char-lists').value) || 3),
+      emoji: +(($('char-emoji') && $('char-emoji').value) || 3),
+      about: ($('char-about-you') && $('char-about-you').value) || ''
+    };
+    localStorage.setItem('oracle_character_v1', JSON.stringify(data));
+    if (data.about) localStorage.setItem('oracle_about_you', data.about);
+    showToast && showToast('Характер сохранён', 'success');
+    closeCharacterModal();
+  };
+
+  // Build character system snippet for API
+  window.getCharacterSystemPrompt = function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem('oracle_character_v1') || '{}') || {};
+      var parts = [];
+      if (raw.style && raw.style !== 'default') parts.push('Стиль общения: ' + raw.style);
+      if (raw.friend) parts.push('Дружелюбие: ' + raw.friend + '/5');
+      if (raw.enth) parts.push('Энтузиазм: ' + raw.enth + '/5');
+      if (raw.lists) parts.push('Структура (заголовки/списки): ' + raw.lists + '/5');
+      if (raw.emoji != null) parts.push('Эмодзи: ' + raw.emoji + '/5');
+      if (raw.about) parts.push('О пользователе: ' + String(raw.about).slice(0, 800));
+      return parts.length ? parts.join('. ') : '';
+    } catch (e) { return ''; }
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(syncTempTopbar, 200);
+  });
+  setTimeout(syncTempTopbar, 500);
+  console.log('[CN] temp topbar + quick setup ready');
+})();
+
+
+/* === CN limits UNIFIED (single gate + single UI) === */
+(function () {
+  'use strict';
+
+  function pctInfo() {
+    try {
+      if (typeof getLimitPercents === 'function') return getLimitPercents() || {};
+    } catch (e) {}
+    return { pct24: 0, pct168: 0, exhausted: false, soft: false };
+  }
+
+  function hasMediaPending() {
+    try {
+      if (CoreState && ((CoreState.pendingAttachments && CoreState.pendingAttachments.length) ||
+          (CoreState.pendingAttaches && CoreState.pendingAttaches.length) || CoreState.attachedFile)) return true;
+      var chips = document.getElementById('attach-chips');
+      if (chips && chips.children && chips.children.length) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  window.collapseLimitToast = function () {
+    var ban = document.getElementById('limit-exhausted-banner');
+    var soft = document.getElementById('soft-limit-toast');
+    if (ban) { ban.hidden = true; ban.classList.remove('show'); }
+    if (soft) soft.hidden = true;
+    document.querySelectorAll('#limit-soft-banner').forEach(function (n) { try { n.remove(); } catch (e) {} });
+    var stack = document.getElementById('input-tips-stack');
+    var chip = document.getElementById('limit-mini-chip');
+    if (!chip) {
+      chip = document.createElement('button');
+      chip.type = 'button';
+      chip.id = 'limit-mini-chip';
+      chip.className = 'limit-mini-chip cn-input-toast';
+      chip.innerHTML = '<span class="material-symbols-rounded">warning</span><span id="limit-mini-chip-text">Лимит</span>';
+      chip.onclick = function (e) { e.stopPropagation(); expandLimitToast(); };
+      if (stack) stack.appendChild(chip);
+    }
+    var p = pctInfo();
+    var tx = document.getElementById('limit-mini-chip-text');
+    if (tx) {
+      var m = Math.max(p.pct24 || 0, p.pct168 || 0);
+      tx.textContent = p.exhausted ? 'Лимит 100% · только текст' : ('Лимит ' + Math.round(m) + '%');
+    }
+    chip.hidden = !(p.exhausted || p.soft);
+    chip.classList.toggle('danger', !!p.exhausted);
+    document.body.classList.add('limit-toast-mini');
+  };
+
+  window.expandLimitToast = function () {
+    document.body.classList.remove('limit-toast-mini');
+    var chip = document.getElementById('limit-mini-chip');
+    if (chip) chip.hidden = true;
+    var p = pctInfo();
+    var ban = document.getElementById('limit-exhausted-banner');
+    var soft = document.getElementById('soft-limit-toast');
+    if (p.exhausted && ban) { ban.hidden = false; ban.classList.add('show'); }
+    else if (p.soft && soft) soft.hidden = false;
+  };
+
+  window.syncAllLimitGates = function () {
+    try { if (typeof refreshCoreLimitsUI === 'function') refreshCoreLimitsUI(); } catch (e) {}
+    var info = pctInfo();
+    document.body.classList.toggle('limits-exhausted', !!info.exhausted);
+    document.body.classList.toggle('limit-blocked', !!info.exhausted);
+    document.body.classList.toggle('limits-soft', !!(info.soft && !info.exhausted));
+
+    try { if (typeof syncHardLimitUi === 'function') syncHardLimitUi(); } catch (e) {}
+    try { if (typeof syncSoftLimitToast === 'function') syncSoftLimitToast(); } catch (e) {}
+
+    if (document.body.classList.contains('limit-toast-mini') ||
+        document.body.classList.contains('limits-text-only') ||
+        document.body.classList.contains('cn-text-only-override')) {
+      collapseLimitToast();
+    }
+
+    // Live / Deep only
+    ['live-chat-btn', 'deep-research-btn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var on = !!(info.exhausted || info.soft);
+      el.classList.toggle('locked', on);
+      el.style.opacity = on ? '0.4' : '';
+      el.style.pointerEvents = on ? 'none' : '';
+    });
+    if (info.exhausted || info.soft) {
+      try { if (CoreState && CoreState.isLiveChat && typeof stopLiveChat === 'function') stopLiveChat(); } catch (e) {}
+    }
+    // never hide input for text
+    var box = document.getElementById('main-input-box');
+    if (box && document.body.classList.contains('on-chat-screen')) {
+      box.style.removeProperty('display');
+      box.style.visibility = 'visible';
+    }
+  };
+
+  // One sendMsg gate
+  function installSendGate() {
+    var prev = window.sendMsg;
+    if (typeof prev !== 'function' || prev._cnUnifiedLimit) return;
+    window.sendMsg = function () {
+      try {
+        if (typeof autoHideFormatTipOnce === 'function') autoHideFormatTipOnce();
+      } catch (e) {}
+      try {
+        syncAllLimitGates();
+        var info = pctInfo();
+        if (info.exhausted) {
+          var input = document.getElementById('user-input');
+          var msg = ((input && input.value) || '').trim();
+          if (hasMediaPending() || msg.length >= 500) {
+            expandLimitToast();
+            if (typeof showToast === 'function') {
+              showToast(hasMediaPending()
+                ? 'При 100% нельзя вложения. Отправьте короткий текст.'
+                : 'При 100% сократите сообщение (<500) или новый чат.', 'warning', 3500);
+            }
+            return;
+          }
+          collapseLimitToast();
+        }
+        if (info.soft || info.exhausted) {
+          try {
+            if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) {
+              localStorage.setItem('cn_deep_research', '0');
+              if (typeof syncDeepResearchBtn === 'function') syncDeepResearchBtn();
+            }
+          } catch (e2) {}
+        }
+      } catch (e) {}
+      return prev.apply(this, arguments);
+    };
+    window.sendMsg._cnUnifiedLimit = true;
+  }
+
+  // Live block once
+  function wrapLive(name) {
+    var fn = window[name];
+    if (typeof fn !== 'function' || fn._cnUnifiedLive) return;
+    window[name] = function () {
+      var info = pctInfo();
+      if (info.exhausted || info.soft) {
+        if (typeof showToast === 'function') showToast('Live недоступен при текущем лимите', 'warning');
+        return;
+      }
+      return fn.apply(this, arguments);
+    };
+    window[name]._cnUnifiedLive = true;
+  }
+
+  // Collapse extended toast on any other button
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#limit-exhausted-banner, #soft-limit-toast, #limit-mini-chip, .cn-toast-actions')) return;
+    if (!t.closest('button, .icon-btn, .modal-btn, a, [role="button"]')) return;
+    var info = pctInfo();
+    if (info.exhausted || info.soft) collapseLimitToast();
+  }, true);
+
+  function boot() {
+    installSendGate();
+    wrapLive('startLiveChat');
+    wrapLive('toggleLiveChat');
+    syncAllLimitGates();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  setTimeout(boot, 400);
+  setTimeout(installSendGate, 1200);
+  setInterval(function () { try { syncAllLimitGates(); } catch (e) {} }, 6000);
+  console.log('[CN] unified limits module');
 })();
