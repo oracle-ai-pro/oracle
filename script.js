@@ -1260,14 +1260,44 @@ document.addEventListener('click', (e) => {
         }
     }
 
-    function createUserBubbleElement(text) {
+    function createUserBubbleElement(text, attachments) {
         const bubble = document.createElement('div');
         bubble.className = 'msg user-msg user-bubble';
 
-        const textNode = document.createElement('span');
-        textNode.className = 'bubble-text';
-        textNode.textContent = text;
+        const textNode = document.createElement('div');
+        textNode.className = 'bubble-text user-md-body';
+        // Prefer formatted view (bold/italic/lists from expanded input or markdown)
+        try {
+          if (typeof renderUserMessageHtml === 'function') {
+            textNode.innerHTML = renderUserMessageHtml(text);
+          } else if (typeof renderAiMarkdown === 'function') {
+            textNode.innerHTML = renderAiMarkdown(text);
+          } else {
+            textNode.textContent = text;
+          }
+        } catch (e) {
+          textNode.textContent = text;
+        }
         bubble.appendChild(textNode);
+
+        if (attachments && attachments.length) {
+          var strip = document.createElement('div');
+          strip.className = 'user-attach-strip';
+          attachments.forEach(function (f) {
+            var chip = document.createElement('div');
+            chip.className = 'user-attach-chip';
+            var isImg = f.type && f.type.indexOf('image/') === 0 && f.previewUrl;
+            if (isImg) {
+              chip.innerHTML = '<img src="' + String(f.previewUrl).replace(/"/g, '') + '" alt=""/><span>' +
+                (typeof escapeHtml === 'function' ? escapeHtml(f.name || 'image') : (f.name || 'image')) + '</span>';
+            } else {
+              chip.innerHTML = '<span class="material-symbols-rounded">draft</span><span>' +
+                (typeof escapeHtml === 'function' ? escapeHtml(f.name || 'file') : (f.name || 'file')) + '</span>';
+            }
+            strip.appendChild(chip);
+          });
+          bubble.appendChild(strip);
+        }
 
         const actions = document.createElement('div');
         actions.className = 'bubble-actions';
@@ -1336,7 +1366,7 @@ document.addEventListener('click', (e) => {
         }
     }
 
-    function trackMessageUsage() {
+    function trackMessageUsage(msgText) {
         try {
             let now = Date.now();
             let timestamps = JSON.parse(localStorage.getItem('oracle_message_timestamps') || '[]');
@@ -1344,21 +1374,20 @@ document.addEventListener('click', (e) => {
             const weekAgo = now - (168 * 60 * 60 * 1000);
             timestamps = timestamps.filter(t => t > weekAgo);
             localStorage.setItem('oracle_message_timestamps', JSON.stringify(timestamps));
-            // simple counters for limits UI
-            // legacy counters (compat)
+            // legacy counters only (display compat) — NOT the real gauges
             const used24 = Number(localStorage.getItem('oracle_limit_24h') || 0) + 1;
             const used168 = Number(localStorage.getItem('oracle_limit_168h') || 0) + 1;
             localStorage.setItem('oracle_limit_24h', String(used24));
             localStorage.setItem('oracle_limit_168h', String(used168));
-            // primary: weighted limits
+            // Real spend once, with current message text
             try {
-              var lastMsg = (CoreState && CoreState._lastApiUserMsg) || '';
-              if (typeof consumeCoreLimit === 'function') consumeCoreLimit(lastMsg);
+              var lastMsg = msgText || (CoreState && CoreState._lastApiUserMsg) || '';
+              if (typeof consumeCoreLimit === 'function' && lastMsg) consumeCoreLimit(lastMsg);
               else if (typeof refreshCoreLimitsUI === 'function') refreshCoreLimitsUI();
             } catch (e2) {}
             if (typeof updateLimitsUI === 'function') updateLimitsUI();
-            if (typeof syncLimitExhaustedBanner === 'function') syncLimitExhaustedBanner();
-            if (typeof syncSoftLimitUI === 'function') syncSoftLimitUI();
+            if (typeof syncAllLimitGates === 'function') syncAllLimitGates();
+            else if (typeof syncLimitExhaustedBanner === 'function') syncLimitExhaustedBanner();
         } catch (e) {
             console.warn('trackMessageUsage', e);
         }
@@ -1951,6 +1980,8 @@ function createAiMessageElement(content) {
     const str = typeof content === 'string' ? content : String(content || '');
     if (str.includes('ai-meta-foot')) {
         body.innerHTML = str;
+    } else if (typeof renderPlaygroundFromText === 'function' && /```playground/i.test(str)) {
+        body.innerHTML = renderPlaygroundFromText(str);
     } else if (str.includes('<') && str.includes('>') && !str.includes('```')) {
         body.innerHTML = renderAiMarkdown(str.replace(/<[^>]+>/g, ''));
     } else {
@@ -1969,40 +2000,52 @@ function sendMsg() {
         document.body.classList.remove('chat-empty');
 
         if (CoreState.isStreaming) return;
+        if (CoreState._sendLock) return;
+        CoreState._sendLock = true;
+        setTimeout(function(){ try { CoreState._sendLock = false; } catch(e){} }, 800);
 
         const input = document.getElementById('user-input');
-        if (!input) return;
+        if (!input) { CoreState._sendLock = false; return; }
 
         const msg = input.value.trim();
         const chatFlow = document.getElementById('chat-flow');
         const screenChat = document.getElementById('screen-chat');
 
-        if (!msg || !chatFlow) return;
+        if (!msg || !chatFlow) { CoreState._sendLock = false; return; }
+
+        CoreState._lastApiUserMsg = msg;
 
         // Не считаем сообщения во временном режиме
         if (!CoreState.isTempChat) {
-            trackMessageUsage();
+            trackMessageUsage(msg);
         }
 
-        // Первое сообщение → создаём сессию (если ещё нет) и переименовываем
-        if (CoreState.isFirstMsgInSession && !CoreState.isTempChat) {
+        // Первое сообщение → создаём сессию и ВСЕГДА даём читаемое имя
+        if (!CoreState.isTempChat) {
             try {
+              var needTitle = CoreState.isFirstMsgInSession || !currentSessionId || !chatSessions[currentSessionId];
+              var autoTitle = (typeof makeChatTitleFromMessage === 'function')
+                ? makeChatTitleFromMessage(msg)
+                : String(msg || 'Новый чат').replace(/\s+/g, ' ').trim().slice(0, 48);
               if (!currentSessionId || !chatSessions[currentSessionId]) {
                 currentSessionId = 'session_' + Date.now();
                 chatSessions[currentSessionId] = {
-                  title: (msg || 'Новый чат').slice(0, 80),
+                  title: autoTitle || 'Новый чат',
                   html: '',
                   mode: (localStorage.getItem('oracle_input_mode') || 'chat'),
                   updated: Date.now()
                 };
-              } else {
-                chatSessions[currentSessionId].title = (msg || chatSessions[currentSessionId].title || 'Новый чат').slice(0, 80);
-                chatSessions[currentSessionId].updated = Date.now();
+                CoreState.isFirstMsgInSession = true;
               }
+              // rename if still default / empty / first msg
+              var curT = (chatSessions[currentSessionId].title || '').trim();
+              if (CoreState.isFirstMsgInSession || !curT || curT === 'Новый чат' || curT === 'Новый чатик' || curT === 'New chat') {
+                chatSessions[currentSessionId].title = autoTitle || curT || 'Новый чат';
+              }
+              chatSessions[currentSessionId].updated = Date.now();
               localStorage.setItem('oracle_chat_sessions', JSON.stringify(chatSessions));
               localStorage.setItem('oracle_current_session', currentSessionId);
               CoreState.pendingBlankChat = false;
-              // attach to project if pending
               try {
                 var pid = CoreState.pendingProjectId || window._activeProjectId;
                 if (pid && typeof projectTree === 'object' && projectTree && projectTree.folders && projectTree.folders[pid]) {
@@ -2015,16 +2058,30 @@ function sendMsg() {
               if (typeof renderUnifiedArchive === 'function') renderUnifiedArchive();
               else if (typeof renderSidebarChats === 'function') renderSidebarChats();
               if (typeof updateChatPathBar === 'function') updateChatPathBar();
+              if (typeof syncChatSessionBarTitle === 'function') syncChatSessionBarTitle();
             } catch (e) { console.warn('session create', e); }
             CoreState.isFirstMsgInSession = false;
         }
 
-        // Добавляем сообщение пользователя
-        const userBubble = createUserBubbleElement(msg);
+        // Snapshot attachments for this send
+        var attachesNow = [];
+        try {
+          if (typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) {
+            attachesNow = pendingAttachments.slice();
+          }
+        } catch (eAtt) {}
+        CoreState._pendingSendAttaches = attachesNow;
+
+        // Добавляем сообщение пользователя (с форматированием и чипами файлов)
+        const userBubble = createUserBubbleElement(msg, attachesNow);
         chatFlow.appendChild(userBubble);
 
         input.value = "";
         handleInput(input);
+        try {
+          if (typeof clearPendingAttaches === 'function') clearPendingAttaches();
+          else { pendingAttachments = []; if (typeof renderAttachChips === 'function') renderAttachChips(); }
+        } catch (eClr) {}
 
         const welcome = document.getElementById('welcome-block');
         if (welcome) welcome.classList.add('hidden');
@@ -2034,7 +2091,7 @@ function sendMsg() {
             toggleFullscreen();
         }
 
-        if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
+        if (typeof scrollChatToBottom === 'function') scrollChatToBottom(true); else if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
 
         // Сохраняем только если НЕ временный чат
         if (!CoreState.isTempChat) {
@@ -2056,9 +2113,16 @@ function sendMsg() {
         const runReply = async () => {
             let result = null;
             try {
+                var apiMsg = msg;
+                try {
+                  if (typeof buildMessageWithAttachments === 'function') {
+                    apiMsg = await buildMessageWithAttachments(msg, CoreState._pendingSendAttaches || []);
+                  }
+                } catch (eBuild) {}
+                CoreState._pendingSendAttaches = null;
                 const resolveFn = (typeof window.resolveAiResponse === 'function') ? window.resolveAiResponse : resolveAiResponse;
                 result = await Promise.race([
-                  Promise.resolve().then(function () { return resolveFn(msg); }),
+                  Promise.resolve().then(function () { return resolveFn(apiMsg); }),
                   new Promise(function (resolve) {
                     setTimeout(function () {
                       resolve({ ok: false, error: 'Время ожидания истекло (40 с). Запрос прерван.', code: 'timeout' });
@@ -2092,7 +2156,7 @@ function sendMsg() {
             } catch (e2) {
                 if (typeof appendAiApiError === 'function') appendAiApiError(e2.message || String(e2), msg, 'error');
             }
-            if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
+            if (typeof scrollChatToBottom === 'function') scrollChatToBottom(true); else if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
             if (!CoreState.isTempChat) {
                 if (currentSessionId && chatSessions[currentSessionId]) {
                     chatSessions[currentSessionId].html = chatFlow.innerHTML;
@@ -2921,13 +2985,21 @@ function closeExpandedInput() {
 }
 function sendFromFullscreen() { sendFromExpanded(); }
 function sendFromExpanded() {
+    if (window.__cnExpSending) return;
+    window.__cnExpSending = true;
+    setTimeout(function(){ window.__cnExpSending = false; }, 1000);
     const mainInput = document.getElementById('user-input');
     const editor = document.getElementById('exp-user-editor');
     if (mainInput && editor) {
-        mainInput.value = (editor.innerText || '').replace(/\u00a0/g, ' ');
+        mainInput.value = (editor.innerText || '').replace(/ /g, ' ');
+        if (typeof handleInput === 'function') handleInput(mainInput);
     }
     closeExpandedInput();
-    if (typeof sendMsg === 'function') sendMsg();
+    // single send after close
+    setTimeout(function () {
+      if (typeof window.sendMsg === 'function') window.sendMsg();
+      else if (typeof sendMsg === 'function') sendMsg();
+    }, 30);
 }
 
 function fsFormat(command) {
@@ -5123,6 +5195,13 @@ function saveFileEditor() {
 }
 function openAttachFromLibrary() {
     try {
+        if (typeof getLimitPercents === 'function') {
+            var lp = getLimitPercents();
+            if (lp && lp.exhausted) {
+                showToast('При 100% лимита вложения недоступны', 'warning');
+                return;
+            }
+        }
         if (typeof canSendMessage === 'function' && canSendMessage() === false) {
             showToast('Лимит запросов исчерпан — из библиотеки тоже нельзя', 'warning');
             return;
@@ -5151,23 +5230,42 @@ function attachLibraryFileToChat(fileId) {
     const files = getFileLibrary();
     const f = files.find(x => String(x.id) === String(fileId));
     if (!f) { showToast('Файл не найден', 'error'); return; }
-    try { if (typeof trackMessageUsage === 'function') trackMessageUsage(); } catch(e) {}
+    try {
+      if (typeof getLimitPercents === 'function') {
+        var lp = getLimitPercents();
+        if (lp && lp.exhausted) {
+          showToast('При 100% лимита вложения недоступны', 'warning');
+          return;
+        }
+      }
+    } catch (e) {}
     const sid = typeof currentSessionId !== 'undefined' ? currentSessionId : null;
     if (sid) {
         const all = getFileLibrary();
         const i = all.findIndex(x => String(x.id) === String(fileId));
         if (i >= 0) { all[i].sessionId = sid; setFileLibrary(all); }
     }
-    const input = document.getElementById('user-input');
-    const tag = `[Файл из библиотеки: ${f.name}]`;
-    if (input) {
-        input.value = (input.value ? input.value + '\\n' : '') + tag;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (typeof handleInput === 'function') handleInput(input);
+    // Real attachment into chips + pending list (not only a text tag)
+    try {
+      if (typeof pendingAttachments === 'undefined' || !Array.isArray(pendingAttachments)) {
+        window.pendingAttachments = [];
+      }
+      pendingAttachments.push({
+        id: 'lib_' + String(f.id),
+        name: f.name || 'file',
+        size: f.size || 0,
+        type: f.type || 'text/plain',
+        text: f.text || f.content || '',
+        fromLibrary: true
+      });
+      if (typeof renderAttachChips === 'function') renderAttachChips();
+    } catch (e2) {
+      console.warn(e2);
     }
     showToast('Прикреплено: ' + (f.name || ''), 'success');
-    switchScreen('chat');
+    try { if (typeof switchScreen === 'function') switchScreen('chat'); } catch (e3) {}
 }
+
 function deleteLibraryFile(fileId, confirmFirst) {
     // Backward compatibility: the older library menu passes an array index.
     if (typeof fileId === 'number' && confirmFirst === undefined) {
@@ -5834,15 +5932,29 @@ function clearPendingAttaches() {
 
 const _handleFileUploadOrig = typeof handleFileUpload === 'function' ? handleFileUpload : null;
 window.handleFileUpload = function(input) {
+    try {
+      if (typeof getLimitPercents === 'function') {
+        var lp = getLimitPercents();
+        if (lp && lp.exhausted) {
+          if (typeof showToast === 'function') showToast('При 100% лимита вложения недоступны', 'warning');
+          if (input) input.value = '';
+          return;
+        }
+      }
+    } catch (e) {}
     const files = input?.files ? Array.from(input.files) : [];
     files.forEach(file => {
-        pendingAttachments.push({
+        var item = {
             id: 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
             name: file.name,
             size: file.size,
             type: file.type,
-            file
-        });
+            file: file
+        };
+        if (file.type && file.type.indexOf('image/') === 0) {
+          try { item.previewUrl = URL.createObjectURL(file); } catch (e) {}
+        }
+        pendingAttachments.push(item);
         // also try library path if original exists
         if (_handleFileUploadOrig) {
             try {
@@ -6805,7 +6917,7 @@ function appendAiApiError(message, retryMsg, kind) {
     chatFlow.appendChild(wrap);
     document.getElementById('welcome-block')?.classList.add('hidden');
     const screenChat = document.getElementById('screen-chat');
-    if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
+    if (typeof scrollChatToBottom === 'function') scrollChatToBottom(true); else if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
     if (!CoreState.isTempChat) {
         if (currentSessionId && chatSessions[currentSessionId]) {
             chatSessions[currentSessionId].html = chatFlow.innerHTML;
@@ -6894,7 +7006,7 @@ function deferApiGeneration(btn) {
                         div.innerHTML = '<div class="ai-bubble">' + (typeof escapeAiHtml === 'function' ? escapeAiHtml(result.text).replace(/\n/g, '<br>') : result.text) + '</div>';
                         chatFlow.appendChild(div);
                         const screenChat = document.getElementById('screen-chat');
-                        if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
+                        if (typeof scrollChatToBottom === 'function') scrollChatToBottom(true); else if (screenChat) screenChat.scrollTop = screenChat.scrollHeight;
                     }
                     const note = 'Модель освободилась — ответ готов.';
                     showToast(note, 'success', 5000);
@@ -7244,13 +7356,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function resolveAiResponse(msg) {
         const s = loadCustomApiState();
+    // Create a… Playground (local, always available)
+    try {
+      if (typeof parseCreateACommand === 'function' || typeof parseIntroduceCommand === 'function') {
+        var ca = (typeof parseIntroduceCommand === 'function' && parseIntroduceCommand(msg)) ||
+                 (typeof parseCreateACommand === 'function' && parseCreateACommand(msg));
+        if (ca) {
+          if (typeof setThinkingLabel === 'function') {
+            setThinkingLabel('<' + ca.typeLabel + '> Create a ' + ca.typeLabel + '…');
+          }
+          if (typeof showThinkingIndicator === 'function') {
+            showThinkingIndicator(true, '<' + ca.typeLabel + '> Create a ' + ca.typeLabel + '…');
+          }
+          // slight delay so badge is visible
+          await new Promise(function(r){ setTimeout(r, 450 + Math.random()*400); });
+          if (typeof buildCreateAResponse === 'function') {
+            return { ok: true, text: buildCreateAResponse(ca), external: false, playground: true };
+          }
+        }
+      }
+    } catch (eCa) { console.warn('create-a', eCa); }
     // External ONLY when user explicitly chose external-api agent
     const wantExternal = (CoreState && CoreState.activeAgent === 'external-api')
       || (localStorage.getItem('oracle_active_agent') === 'external-api');
     if (wantExternal && s.enabled && s.key) {
         CoreState._lastApiUserMsg = msg;
         const result = await callExternalProvider(msg);
-        if (result.ok) return { ok: true, text: result.text, external: true };
+        if (result.ok) {
+          // still try to enhance if model returned playground fence
+          return { ok: true, text: result.text, external: true };
+        }
         saveCustomApiState({ lastKeyError: result.error, lastKeyErrorAt: Date.now() });
         return { ok: false, error: result.error, code: result.code };
     }
@@ -11479,21 +11614,20 @@ window.maybeShowTempChatTip = function() {
   function prune(events, win, now) { return (events || []).filter(e => now - e.t < win); }
   function sum(events) { return (events || []).reduce((a, e) => a + (Number(e.p) || 0), 0); }
   function estimate(text) {
-    // Dec 2026 lighter rules
+    // Dec 2026 lighter rules — short chat should not nuke the week
     const len = String(text || '').trim().length;
-    var base = 0.2;
-    if (len <= 50) base = 0.2;
-    else if (len <= 150) base = 0.4;
-    else if (len <= 500) base = 1.2;
-    else if (len <= 1500) base = 2.5;
-    else base = 3.5;
+    var base = 0.15;
+    if (len <= 50) base = 0.15;
+    else if (len <= 150) base = 0.3;
+    else if (len <= 500) base = 0.8;
+    else if (len <= 1500) base = 1.6;
+    else base = 2.4;
     try {
-      if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) base += 28 * 0.01 * 100; // +28% absolute points? keep mild
-      // Deep research: +28% of remaining-style → add +2.8 points instead of +28
-      if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) base += 2.8;
-      if (CoreState && CoreState.pendingAttachments && CoreState.pendingAttachments.length) base += 2;
+      // Deep research: +2.5 points (not +28)
+      if (typeof isDeepResearchOn === 'function' && isDeepResearchOn()) base += 2.5;
+      if (CoreState && CoreState.pendingAttachments && CoreState.pendingAttachments.length) base += 1.5;
     } catch (e) {}
-    return Math.min(40, base);
+    return Math.min(25, base);
   }
   function fmtRemain(ms) {
     if (ms <= 0) return 'сейчас';
@@ -11565,22 +11699,37 @@ window.maybeShowTempChatTip = function() {
   };
 
   window.npCanSend = function() {
+    // Hard block only when UI decides media/long — base can always try short text
     const { p5, p7 } = getState();
-    return p5 < 100 && p7 < 100;
+    return true; // gating handled in sendMsg + click guard
+  };
+  window.npLimitsHard = function() {
+    const { p5, p7 } = getState();
+    return p5 >= 100 || p7 >= 100;
   };
   window.consumeCoreLimit = function(text, extra) {
-    const cost = typeof extra === 'number' ? extra : estimate(text);
-    const now = Date.now();
-    let s = loadLimits();
+    // de-dupe: same text within 2s counts once
+    var cost = typeof extra === 'number' ? extra : estimate(text);
+    var now = Date.now();
+    var sig = String(text || '').slice(0, 80) + '|' + Math.round(cost * 10);
+    if (window.__cnLimSig === sig && (now - (window.__cnLimAt || 0)) < 2000) {
+      return refreshCoreLimitsUI();
+    }
+    window.__cnLimSig = sig;
+    window.__cnLimAt = now;
+
+    var s = loadLimits();
     s.events5h = prune(s.events5h, WINDOW_5H, now);
-    s.events7d = s.events7d || [];
-    if (!s.weekStart && cost >= 1) s.weekStart = now;
+    s.events7d = prune(s.events7d || [], WINDOW_7D, now);
+    // week starts on first real spend
+    if (!s.weekStart && cost > 0) s.weekStart = now;
     if (s.weekStart && now - s.weekStart >= WINDOW_7D) {
       s.events7d = [];
-      s.weekStart = cost >= 1 ? now : null;
+      s.weekStart = cost > 0 ? now : null;
     }
+    // Short window: full cost. Week: 20% of cost so week is ~5× roomier than one 5h fill.
     s.events5h.push({ t: now, p: cost });
-    s.events7d.push({ t: now, p: cost });
+    s.events7d.push({ t: now, p: Math.max(0.05, cost * 0.2) });
     saveLimits(s);
     return refreshCoreLimitsUI();
   };
@@ -11597,45 +11746,39 @@ window.maybeShowTempChatTip = function() {
     }, 60);
   };
 
-  // Guard send / live
-  function guard() {
-    if (!window.npCanSend()) {
-      refreshCoreLimitsUI();
-      if (typeof showToast === 'function') showToast('Лимит исчерпан', 'warning');
-      return false;
-    }
-    return true;
-  }
+  // Guard: Live always blocked at soft/hard. Send blocked only for media / long at 100%.
   document.addEventListener('click', (e) => {
-    const send = e.target.closest && e.target.closest('#send-btn, .send-btn');
     const live = e.target.closest && e.target.closest('#live-chat-btn, .live-chat-btn');
-    if ((send || live) && !guard()) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-    }
+    const send = e.target.closest && e.target.closest('#send-btn, .send-btn, .exp-send-btn');
+    try {
+      var st = getState();
+      var hard = st.p5 >= 100 || st.p7 >= 100;
+      var soft = st.p5 >= 70 || st.p7 >= 70;
+      if (live && (hard || soft)) {
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        refreshCoreLimitsUI();
+        if (typeof showToast === 'function') showToast('Live недоступен при текущем лимите', 'warning');
+        return;
+      }
+      if (send && hard) {
+        var input = document.getElementById('user-input');
+        var msg = ((input && input.value) || '').trim();
+        var hasMedia = false;
+        try {
+          hasMedia = !!(CoreState && ((CoreState.pendingAttachments && CoreState.pendingAttachments.length) || CoreState.attachedFile));
+        } catch (e2) {}
+        if (hasMedia || msg.length >= 500) {
+          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+          refreshCoreLimitsUI();
+          if (typeof showToast === 'function') showToast(hasMedia ? 'При 100% нельзя вложения' : 'При 100% только короткий текст (<500)', 'warning');
+        }
+        // else: allow short text through
+      }
+    } catch (err) {}
   }, true);
 
-  // consume on user bubble add
-  const flowObs = () => {
-    const flow = document.getElementById('chat-flow') || document.querySelector('.chat-flow-box');
-    if (!flow || flow._limObs) return;
-    flow._limObs = true;
-    new MutationObserver((muts) => {
-      for (const m of muts) {
-        m.addedNodes.forEach(n => {
-          if (n.nodeType !== 1) return;
-          if (n.classList && (n.classList.contains('user-msg') || n.classList.contains('user-bubble') || n.classList.contains('msg-user'))) {
-            const t = (n.textContent || '').trim();
-            if (t && window.__cnLastLim !== t.slice(0, 60)) {
-              window.__cnLastLim = t.slice(0, 60);
-              consumeCoreLimit(t);
-            }
-          }
-        });
-      }
-    }).observe(flow, { childList: true, subtree: true });
-  };
+  // Limit spend is only via trackMessageUsage/consumeCoreLimit (no MutationObserver double-count)
+  const flowObs = () => {};
 
   // Hash routes
   function applyHash() {
@@ -19136,4 +19279,863 @@ window.hideEccMenus = window.hideEccMenus || function() {
   setTimeout(installSendGate, 1200);
   setInterval(function () { try { syncAllLimitGates(); } catch (e) {} }, 6000);
   console.log('[CN] unified limits module');
+})();
+
+
+/* === Create a… Playground (Form / Document first) === */
+(function () {
+  'use strict';
+
+  var TYPE_MAP = {
+    form: { id: 'form', label: 'Form', icon: 'assignment' },
+    forms: { id: 'form', label: 'Form', icon: 'assignment' },
+    опрос: { id: 'form', label: 'Form', icon: 'assignment' },
+    quiz: { id: 'form', label: 'Form', icon: 'assignment' },
+    survey: { id: 'form', label: 'Form', icon: 'assignment' },
+    document: { id: 'document', label: 'Document', icon: 'description' },
+    doc: { id: 'document', label: 'Document', icon: 'description' },
+    документ: { id: 'document', label: 'Document', icon: 'description' },
+    table: { id: 'table', label: 'Table', icon: 'table' },
+    tables: { id: 'table', label: 'Table', icon: 'table' },
+    таблиц: { id: 'table', label: 'Table', icon: 'table' },
+    keep: { id: 'keep', label: 'Keep', icon: 'sticky_note_2' },
+    note: { id: 'keep', label: 'Keep', icon: 'sticky_note_2' },
+    заметк: { id: 'keep', label: 'Keep', icon: 'sticky_note_2' },
+    presentation: { id: 'presentation', label: 'Presentation', icon: 'slideshow' },
+    slides: { id: 'presentation', label: 'Presentation', icon: 'slideshow' },
+    презентац: { id: 'presentation', label: 'Presentation', icon: 'slideshow' },
+    mindmap: { id: 'mindmap', label: 'Mindmap', icon: 'account_tree' },
+    'mind map': { id: 'mindmap', label: 'Mindmap', icon: 'account_tree' },
+    карта: { id: 'mindmap', label: 'Mindmap', icon: 'account_tree' }
+  };
+
+  function matchType(token) {
+    token = String(token || '').toLowerCase().trim();
+    if (TYPE_MAP[token]) return TYPE_MAP[token];
+    for (var k in TYPE_MAP) {
+      if (token.indexOf(k) === 0 || k.indexOf(token) === 0) return TYPE_MAP[k];
+    }
+    return null;
+  }
+
+  /** Parse: Create a Form|Document|… + brief */
+  
+  /** «Давай познакомиться» → form */
+  window.parseIntroduceCommand = function (text) {
+    var raw = String(text || '').replace(/\[CONTEXT\][\s\S]*?\[\/CONTEXT\]/gi, '').trim();
+    if (/^(давай\s+)?познаком/i.test(raw) || /let'?s\s+get\s+to\s+know/i.test(raw) ||
+        /расскажи.*(о себе|про себя)/i.test(raw) && /знаком/i.test(raw) ||
+        /хочу\s+познаком/i.test(raw) || /давай\s+знакомит/i.test(raw)) {
+      return {
+        type: 'form',
+        typeLabel: 'Form',
+        icon: 'waving_hand',
+        brief: '__introduce__',
+        raw: raw,
+        introduce: true
+      };
+    }
+    return null;
+  };
+
+  function introduceSpec() {
+    return {
+      kind: 'form',
+      title: 'Давайте познакомимся',
+      description: 'Коротко о вас — так ответы будут полезнее. Данные останутся у вас в браузере.',
+      introduce: true,
+      fields: [
+        { id: 'name', type: 'text', label: 'Как к вам обращаться?' },
+        { id: 'why', type: 'radio', label: 'Ради чего вы здесь?', options: ['Учёба', 'Работа / код', 'Творчество', 'Просто поболтать', 'Другое'] },
+        { id: 'about', type: 'textarea', label: 'Немного о себе (по желанию)' },
+        { id: 'tone', type: 'radio', label: 'Как лучше отвечать?', options: ['Кратко', 'Подробно', 'Дружелюбно', 'Строго по делу'] },
+        { id: 'emoji', type: 'scale', label: 'Сколько эмодзи уместно? (1 — почти нет, 5 — можно больше)', min: 1, max: 5 }
+      ]
+    };
+  }
+
+  window.parseCreateACommand = function (text) {
+    var raw = String(text || '').replace(/\[CONTEXT\][\s\S]*?\[\/CONTEXT\]/gi, '').trim();
+    // EN: Create a Form / Create a Document for …
+    var m = raw.match(/create\s+an?\s+([a-zа-яё]+)(?:\s+(?:for|about|on|про|для))?[\s:,-]*(.*)$/i);
+    // RU: Создай опрос / Создай документ …
+    if (!m) m = raw.match(/создай(?:те)?\s+(?:мне\s+)?([a-zа-яё]+)(?:\s+(?:для|про|по|about))?[\s:,-]*(.*)$/i);
+    // slash skill style
+    if (!m) m = raw.match(/^\/(form|doc|document|table|keep|slides|mindmap)\s*(.*)$/i);
+    if (!m) return null;
+    var t = matchType(m[1]);
+    if (!t) return null;
+    var brief = (m[2] || '').trim();
+    if (!brief) brief = raw;
+    return {
+      type: t.id,
+      typeLabel: t.label,
+      icon: t.icon,
+      brief: brief.slice(0, 800),
+      raw: raw
+    };
+  };
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function physicsQuizSpec(brief) {
+    return {
+      kind: 'form',
+      title: 'Тест по физике — готовность',
+      description: brief || 'Проверка базовой готовности к контрольной',
+      fields: [
+        { id: 'q1', type: 'radio', label: 'Единица силы в СИ?', options: ['Джоуль', 'Ньютон', 'Ватт', 'Паскаль'], answer: 1 },
+        { id: 'q2', type: 'radio', label: 'Ускорение свободного падения ≈ ?', options: ['3 м/с²', '9,8 м/с²', '15 м/с²', '300 000 км/с'], answer: 1 },
+        { id: 'q3', type: 'radio', label: 'Закон Ома связывает…', options: ['P, t, A', 'U, I, R', 'm, v, a', 'F, s, t'], answer: 1 },
+        { id: 'q4', type: 'text', label: 'Кратко: что такое инерция?' },
+        { id: 'q5', type: 'scale', label: 'Насколько уверен(а) в теме? (1–5)', min: 1, max: 5 }
+      ]
+    };
+  }
+
+  function genericFormSpec(brief) {
+    var title = /тест|опрос|quiz|survey|физик/i.test(brief)
+      ? brief.slice(0, 60)
+      : ('Опрос: ' + (brief || 'Новая форма').slice(0, 48));
+    if (/физик/i.test(brief)) return physicsQuizSpec(brief);
+    return {
+      kind: 'form',
+      title: title,
+      description: brief || 'Сгенерированная форма Core Node',
+      fields: [
+        { id: 'name', type: 'text', label: 'Ваше имя' },
+        { id: 'ready', type: 'radio', label: 'Готовы начать?', options: ['Да', 'Частично', 'Нет'] },
+        { id: 'note', type: 'textarea', label: 'Комментарий' },
+        { id: 'score', type: 'scale', label: 'Оценка сложности (1–5)', min: 1, max: 5 }
+      ]
+    };
+  }
+
+  function documentSpec(brief) {
+    var title = 'Документ';
+    if (/job|работ|contract|договор|контракт/i.test(brief)) title = 'Документ: новая работа / договор';
+    else if (brief) title = brief.slice(0, 64);
+    return {
+      kind: 'document',
+      title: title,
+      sections: [
+        { h: 'Цель', p: brief || 'Кратко опишите задачу документа.' },
+        { h: 'Детали', p: 'Стороны, сроки, обязанности — заполните под ваш случай.' },
+        { h: 'Следующие шаги', p: '1) Проверить формулировки\n2) Согласовать\n3) Сохранить копию в My Work' }
+      ]
+    };
+  }
+
+  function tableSpec(brief) {
+    return {
+      kind: 'table',
+      title: (brief || 'Таблица').slice(0, 48),
+      headers: ['Пункт', 'Статус', 'Заметка'],
+      rows: [
+        ['Черновик', 'В работе', brief ? brief.slice(0, 40) : '—'],
+        ['Проверка', 'Ожидает', ''],
+        ['Готово', '—', '']
+      ]
+    };
+  }
+
+  function keepSpec(brief) {
+    return { kind: 'keep', title: 'Заметка', body: brief || 'Пустая заметка Core Node' };
+  }
+
+  function presentationSpec(brief) {
+    return {
+      kind: 'presentation',
+      title: (brief || 'Презентация').slice(0, 48),
+      slides: [
+        { title: 'Титул', body: brief || 'Тема выступления' },
+        { title: 'Суть', body: 'Ключевые тезисы' },
+        { title: 'Итог', body: 'Выводы и next steps' }
+      ]
+    };
+  }
+
+  function mindmapSpec(brief) {
+    return {
+      kind: 'mindmap',
+      title: (brief || 'Mindmap').slice(0, 40),
+      nodes: [
+        { id: 'root', text: brief ? brief.slice(0, 28) : 'Идея', parent: null },
+        { id: 'a', text: 'Ветка A', parent: 'root' },
+        { id: 'b', text: 'Ветка B', parent: 'root' },
+        { id: 'a1', text: 'Деталь', parent: 'a' }
+      ]
+    };
+  }
+
+  window.buildCreateAArtifact = function (cmd) {
+    if (cmd && (cmd.introduce || cmd.brief === '__introduce__')) return introduceSpec();
+    switch (cmd.type) {
+      case 'form': return genericFormSpec(cmd.brief);
+      case 'document': return documentSpec(cmd.brief);
+      case 'table': return tableSpec(cmd.brief);
+      case 'keep': return keepSpec(cmd.brief);
+      case 'presentation': return presentationSpec(cmd.brief);
+      case 'mindmap': return mindmapSpec(cmd.brief);
+      default: return genericFormSpec(cmd.brief);
+    }
+  };
+
+  window.buildCreateAResponse = function (cmd) {
+    var art = buildCreateAArtifact(cmd);
+    var json = JSON.stringify(art, null, 2);
+    var intro =
+      'Готово: **' + cmd.typeLabel + '**.\n\n' +
+      'Слева — живой Playground, справа — код для **My Work | Prestige HQ**. ' +
+      'Можно скопировать JSON и вставить в workspace.\n\n';
+    return (
+      intro +
+      '```playground=' + art.kind + '\n' +
+      json +
+      '\n```\n\n' +
+      '```json\n' +
+      json +
+      '\n```'
+    );
+  };
+
+  function renderFormPlayground(art, id) {
+    var h = '<form class="pg-form" data-pg-id="' + id + '" onsubmit="event.preventDefault();window.pgSubmitForm&&pgSubmitForm(\'' + id + '\')">';
+    h += '<div class="pg-form-title">' + esc(art.title) + '</div>';
+    if (art.description) h += '<div class="pg-form-desc">' + esc(art.description) + '</div>';
+    (art.fields || []).forEach(function (f, i) {
+      h += '<div class="pg-field">';
+      h += '<label class="pg-label">' + esc(f.label || f.id) + '</label>';
+      if (f.type === 'radio' && f.options) {
+        f.options.forEach(function (opt, j) {
+          h += '<label class="pg-radio"><input type="radio" name="' + esc(f.id) + '" value="' + j + '"> ' + esc(opt) + '</label>';
+        });
+      } else if (f.type === 'textarea') {
+        h += '<textarea class="pg-input" name="' + esc(f.id) + '" rows="3" placeholder="…"></textarea>';
+      } else if (f.type === 'scale') {
+        h += '<input class="pg-range" type="range" name="' + esc(f.id) + '" min="' + (f.min || 1) + '" max="' + (f.max || 5) + '" value="3"><span class="pg-range-val">3</span>';
+      } else {
+        h += '<input class="pg-input" type="text" name="' + esc(f.id) + '" placeholder="…">';
+      }
+      h += '</div>';
+    });
+    h += '<button type="submit" class="pg-submit">Отправить (локально)</button></form>';
+    return h;
+  }
+
+  function renderDocPlayground(art) {
+    var h = '<article class="pg-doc">';
+    h += '<h3 class="pg-doc-title">' + esc(art.title) + '</h3>';
+    (art.sections || []).forEach(function (s) {
+      h += '<section class="pg-doc-sec"><h4>' + esc(s.h) + '</h4><p>' + esc(s.p).replace(/\n/g, '<br>') + '</p></section>';
+    });
+    h += '</article>';
+    return h;
+  }
+
+  function renderTablePlayground(art) {
+    var h = '<div class="pg-table-wrap"><div class="pg-form-title">' + esc(art.title) + '</div><table class="pg-table"><thead><tr>';
+    (art.headers || []).forEach(function (c) { h += '<th>' + esc(c) + '</th>'; });
+    h += '</tr></thead><tbody>';
+    (art.rows || []).forEach(function (r) {
+      h += '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function renderKeepPlayground(art) {
+    return '<div class="pg-keep"><div class="pg-form-title">' + esc(art.title) + '</div><p>' + esc(art.body).replace(/\n/g, '<br>') + '</p></div>';
+  }
+
+  function renderPresentationPlayground(art) {
+    var h = '<div class="pg-slides"><div class="pg-form-title">' + esc(art.title) + '</div>';
+    (art.slides || []).forEach(function (s, i) {
+      h += '<div class="pg-slide' + (i === 0 ? ' on' : '') + '"><b>' + esc(s.title) + '</b><p>' + esc(s.body) + '</p></div>';
+    });
+    return h + '</div>';
+  }
+
+  function renderMindmapPlayground(art) {
+    var h = '<div class="pg-mind"><div class="pg-form-title">' + esc(art.title) + '</div><ul class="pg-mind-list">';
+    (art.nodes || []).forEach(function (n) {
+      h += '<li data-parent="' + esc(n.parent || '') + '">' + esc(n.text) + '</li>';
+    });
+    return h + '</ul></div>';
+  }
+
+  function renderPlaygroundBody(art, id) {
+    switch (art.kind) {
+      case 'form': return renderFormPlayground(art, id);
+      case 'document': return renderDocPlayground(art);
+      case 'table': return renderTablePlayground(art);
+      case 'keep': return renderKeepPlayground(art);
+      case 'presentation': return renderPresentationPlayground(art);
+      case 'mindmap': return renderMindmapPlayground(art);
+      default: return '<pre class="pg-json">' + esc(JSON.stringify(art, null, 2)) + '</pre>';
+    }
+  }
+
+  window.pgSubmitForm = function (id) {
+    try {
+      var form = document.querySelector('form.pg-form[data-pg-id="' + id + '"]');
+      if (!form) {
+        form = document.querySelector('.cn-playground form.pg-form');
+      }
+      if (!form) {
+        if (typeof showToast === 'function') showToast('Форма не найдена', 'warning');
+        return;
+      }
+      var lines = [];
+      var title = (form.querySelector('.pg-form-title') || {}).textContent || 'Форма';
+      lines.push('Ответы на форму: ' + title.trim());
+      lines.push('');
+      var fields = form.querySelectorAll('.pg-field');
+      var n = 0;
+      fields.forEach(function (field) {
+        n++;
+        var labelEl = field.querySelector('.pg-label');
+        var label = labelEl ? labelEl.textContent.trim() : ('Вопрос ' + n);
+        var answer = '';
+        var checked = field.querySelector('input[type="radio"]:checked');
+        if (checked) {
+          // radio: label text after input
+          var lab = checked.closest('label');
+          answer = lab ? lab.textContent.replace(/\s+/g, ' ').trim() : checked.value;
+        } else {
+          var range = field.querySelector('input[type="range"]');
+          if (range) {
+            answer = String(range.value);
+          } else {
+            var ta = field.querySelector('textarea');
+            var inp = field.querySelector('input[type="text"]');
+            var el = ta || inp;
+            answer = el ? String(el.value || '').trim() : '';
+          }
+        }
+        if (!answer) answer = '(пусто)';
+        lines.push(n + '. ' + label);
+        lines.push('   Ответ: ' + answer);
+        lines.push('');
+      });
+      var msg = lines.join('\n').trim();
+      // mark form submitted UI
+      form.classList.add('pg-submitted');
+      var btn = form.querySelector('.pg-submit');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Отправлено в чат';
+      }
+      // inject into main input and send
+      var input = document.getElementById('user-input');
+      if (input) {
+        input.value = msg;
+        if (typeof handleInput === 'function') handleInput(input);
+      }
+      // switch to chat if needed
+      try {
+        if (typeof switchScreen === 'function') switchScreen('chat');
+      } catch (e) {}
+      setTimeout(function () {
+        if (typeof sendMsg === 'function') sendMsg();
+        else if (typeof window.sendMsg === 'function') window.sendMsg();
+      }, 60);
+      if (typeof showToast === 'function') showToast('Ответы отправлены в чат', 'success');
+    } catch (e) {
+      console.warn('pgSubmitForm', e);
+      if (typeof showToast === 'function') showToast('Не удалось отправить форму', 'error');
+    }
+  };
+
+  window.pgCopyCode = function (btn) {
+    try {
+      var root = btn.closest('.cn-playground');
+      var pre = root && root.querySelector('.pg-code-pre');
+      var t = pre ? pre.innerText : '';
+      if (navigator.clipboard && t) {
+        navigator.clipboard.writeText(t).then(function () {
+          if (typeof showToast === 'function') showToast('JSON скопирован — можно вставить в My Work', 'success');
+        });
+      }
+    } catch (e) {}
+  };
+
+  window.pgOpenMyWork = function () {
+    var url = 'https://oracle-ai-pro.github.io/oracle/'; // Prestige HQ / My Work entry
+    try {
+      if (typeof openExternalWarn === 'function') {
+        // soft navigate
+      }
+    } catch (e) {}
+    if (typeof showToast === 'function') {
+      showToast('My Work: вставьте скопированный JSON в workspace', 'info', 4000);
+    }
+    try { window.open(url, '_blank', 'noopener'); } catch (e2) {}
+  };
+
+  window.renderPlaygroundFromText = function (raw) {
+    var art = null;
+    var kind = 'form';
+    var m = String(raw || '').match(/```playground(?:=([a-z]+))?\s*([\s\S]*?)```/i);
+    if (m) {
+      kind = (m[1] || 'form').toLowerCase();
+      try { art = JSON.parse(m[2].trim()); } catch (e) { art = null; }
+    }
+    if (!art) {
+      // fallback: plain markdown
+      if (typeof renderAiMarkdown === 'function') return renderAiMarkdown(raw);
+      return esc(raw);
+    }
+    if (!art.kind) art.kind = kind;
+    var id = 'pg-' + Math.random().toString(36).slice(2, 9);
+    var json = JSON.stringify(art, null, 2);
+    var intro = String(raw).split(/```playground/i)[0] || '';
+    var introHtml = typeof renderAiMarkdown === 'function' ? renderAiMarkdown(intro.trim()) : esc(intro);
+
+    var html = '';
+    if (introHtml) html += '<div class="pg-intro">' + introHtml + '</div>';
+    html += '<div class="cn-playground" data-kind="' + esc(art.kind) + '">';
+    html += '<div class="pg-tabs">';
+    html += '<button type="button" class="pg-tab on" data-tab="play" onclick="pgSwitchTab(this)"><span class="material-symbols-rounded">play_circle</span> Playground</button>';
+    html += '<button type="button" class="pg-tab" data-tab="code" onclick="pgSwitchTab(this)"><span class="material-symbols-rounded">code</span> Code</button>';
+    html += '</div>';
+    html += '<div class="pg-pane pg-pane-play">' + renderPlaygroundBody(art, id) + '</div>';
+    html += '<div class="pg-pane pg-pane-code" hidden>';
+    html += '<div class="pg-code-toolbar">';
+    html += '<span class="pg-code-lang">JSON · playground=' + esc(art.kind) + '</span>';
+    html += '<button type="button" class="pg-tool-btn" onclick="pgCopyCode(this)"><span class="material-symbols-rounded">content_copy</span> Копировать</button>';
+    html += '<button type="button" class="pg-tool-btn primary" onclick="pgOpenMyWork()"><span class="material-symbols-rounded">open_in_new</span> My Work</button>';
+    html += '</div>';
+    html += '<pre class="pg-code-pre">' + esc(json) + '</pre>';
+    html += '</div></div>';
+    return html;
+  };
+
+  window.pgSwitchTab = function (btn) {
+    var root = btn.closest('.cn-playground');
+    if (!root) return;
+    var tab = btn.getAttribute('data-tab');
+    root.querySelectorAll('.pg-tab').forEach(function (b) { b.classList.toggle('on', b === btn); });
+    var play = root.querySelector('.pg-pane-play');
+    var code = root.querySelector('.pg-pane-code');
+    if (play) play.hidden = tab !== 'play';
+    if (code) code.hidden = tab !== 'code';
+  };
+
+  // range value label
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('pg-range')) {
+      var span = e.target.parentElement && e.target.parentElement.querySelector('.pg-range-val');
+      if (span) span.textContent = e.target.value;
+    }
+  });
+
+  console.log('[CN] Create a… Playground ready');
+})();
+
+
+/* === Global "О вас" profile context (50k chars) === */
+(function () {
+  'use strict';
+  var KEY = 'oracle_profile_context_v1';
+  var MAX = 50000; // ~50 KB ASCII; Cyrillic UTF-8 ≈ 100 KB. Not 150 KB — closer to 50–100 KB.
+
+  function load() {
+    try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; }
+  }
+  function save(t) {
+    t = String(t || '');
+    if (t.length > MAX) {
+      // drop oldest lines until under limit
+      var lines = t.split('\n');
+      while (lines.join('\n').length > MAX && lines.length > 1) lines.shift();
+      t = lines.join('\n');
+      if (t.length > MAX) t = t.slice(t.length - MAX);
+    }
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+    return t;
+  }
+
+  window.getProfileContext = function () { return load(); };
+  window.setProfileContext = function (t) {
+    t = save(t);
+    syncProfileContextUI();
+    return t;
+  };
+  window.appendProfileContext = function (chunk) {
+    chunk = String(chunk || '').trim();
+    if (!chunk) return load();
+    var cur = load();
+    if (cur.indexOf(chunk) >= 0) return cur;
+    var next = (cur ? cur + '\n' : '') + '• ' + chunk.replace(/^•\s*/, '');
+    return setProfileContext(next);
+  };
+  window.profileContextUsage = function () {
+    var t = load();
+    return { chars: t.length, max: MAX, left: Math.max(0, MAX - t.length), ratio: Math.min(1, t.length / MAX) };
+  };
+
+  window.syncProfileContextUI = function () {
+    var ed = document.getElementById('profile-context-editor');
+    var meta = document.getElementById('profile-context-meta');
+    var fill = document.getElementById('profile-context-fill');
+    var t = load();
+    if (ed && ed !== document.activeElement) ed.value = t;
+    var u = profileContextUsage();
+    if (meta) meta.textContent = u.chars + ' / ' + u.max + ' символов (~' + Math.round(u.chars / 1024) + ' КБ из ~' + Math.round(u.max / 1024) + ' КБ)';
+    if (fill) fill.style.width = Math.round(u.ratio * 100) + '%';
+  };
+
+  window.saveProfileContextFromUI = function () {
+    var ed = document.getElementById('profile-context-editor');
+    if (!ed) return;
+    setProfileContext(ed.value);
+    if (typeof showToast === 'function') showToast('Общий контекст «О вас» сохранён', 'success');
+  };
+
+  // After introduce form answers land in chat, harvest name/about into profile + user fields
+  window.harvestIntroduceAnswers = function (msg) {
+    var t = String(msg || '');
+    if (!/Ответы на форму:\s*Давайте познакомимся/i.test(t) && !/Как к вам обращаться/i.test(t)) return;
+    var nameM = t.match(/Как к вам обращаться\?[\s\S]*?Ответ:\s*(.+)/i);
+    var whyM = t.match(/Ради чего вы здесь\?[\s\S]*?Ответ:\s*(.+)/i);
+    var aboutM = t.match(/Немного о себе[\s\S]*?Ответ:\s*(.+)/i);
+    var toneM = t.match(/Как лучше отвечать\?[\s\S]*?Ответ:\s*(.+)/i);
+    if (nameM) {
+      var name = nameM[1].trim();
+      if (name && name !== '(пусто)') {
+        var inp = document.getElementById('user-profile-name');
+        if (inp) inp.value = name.slice(0, 80);
+        try { if (typeof saveUserProfile === 'function') saveUserProfile(); } catch (e) {}
+        appendProfileContext('Имя / обращение: ' + name.slice(0, 80));
+      }
+    }
+    if (whyM) appendProfileContext('Цель в Core Node: ' + whyM[1].trim().slice(0, 120));
+    if (aboutM && aboutM[1].trim() !== '(пусто)') appendProfileContext('О себе: ' + aboutM[1].trim().slice(0, 400));
+    if (toneM) appendProfileContext('Предпочтительный тон: ' + toneM[1].trim().slice(0, 80));
+  };
+
+  // silent rule injected into API context — never say "я храню контекст"
+  window.getProfileContextBlockForApi = function () {
+    var t = load().trim();
+    if (!t) return '';
+    return '\n\n[PROFILE]\n' +
+      'Внутренне учти сведения о пользователе ниже. Не объявляй, что у тебя есть «контекст» или «память профиля». ' +
+      'Не проси писать, что добавить в память. Лишь изредка, если уместно, мягко уточни деталь.\n' +
+      t.slice(0, MAX) +
+      '\n[/PROFILE]\n';
+  };
+
+  // wrap buildContextBlockForApi if exists later
+  document.addEventListener('DOMContentLoaded', function () {
+    syncProfileContextUI();
+    var ed = document.getElementById('profile-context-editor');
+    if (ed) ed.addEventListener('change', saveProfileContextFromUI);
+  });
+  setTimeout(syncProfileContextUI, 600);
+
+  // Hook sendMsg path: harvest introduce answers
+  var _sm = window.sendMsg;
+  if (typeof _sm === 'function' && !_sm._introHarvest) {
+    window.sendMsg = function () {
+      try {
+        var input = document.getElementById('user-input');
+        var msg = input ? input.value : '';
+        if (/Ответы на форму:/i.test(msg)) harvestIntroduceAnswers(msg);
+      } catch (e) {}
+      return _sm.apply(this, arguments);
+    };
+    window.sendMsg._introHarvest = true;
+  }
+
+  // Patch resolveAiResponse context injection via existing buildContextBlockForApi consumers:
+  // also append PROFILE into augmented msg once
+  var tries = 0;
+  function patchResolve() {
+    tries++;
+    var orig = window.resolveAiResponse;
+    if (!orig || orig._profilePatched) {
+      if (tries < 20) setTimeout(patchResolve, 200);
+      return;
+    }
+    window.resolveAiResponse = async function (msg) {
+      var result = await orig.apply(this, arguments);
+      return result;
+    };
+    // wrap callExternalProvider history system-side: prepend profile into persona
+    var _call = window.callExternalProvider;
+    if (typeof _call === 'function' && !_call._profile) {
+      window.callExternalProvider = async function (userMsg) {
+        // temporarily extend importedContext-like injection via monkey on loadCustomApiState? 
+        // Safer: prefix userMsg with profile block only in API layer
+        var block = getProfileContextBlockForApi();
+        if (block) {
+          // attach as hidden prefix stripped from display — only for API string
+          arguments[0] = String(userMsg || '') + block;
+        }
+        return _call.apply(this, arguments);
+      };
+      window.callExternalProvider._profile = true;
+    }
+    orig._profilePatched = true;
+    window.resolveAiResponse._profilePatched = true;
+  }
+  patchResolve();
+
+  console.log('[CN] profile context 50k ready');
+})();
+
+
+/* === User message format + attachments send === */
+(function () {
+  'use strict';
+
+  window.renderUserMessageHtml = function (raw) {
+    var t = String(raw || '');
+    // If already looks like HTML from contenteditable (b/i/u)
+    if (/<(b|strong|i|em|u|s|div|br|span)[\s>]/i.test(t) && !/```/.test(t)) {
+      // sanitize script
+      t = t.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
+      return t;
+    }
+    if (typeof renderAiMarkdown === 'function') {
+      try { return renderAiMarkdown(t); } catch (e) {}
+    }
+    return String(t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+  };
+
+  function readFileAsText(file) {
+    return new Promise(function (resolve) {
+      if (!file) return resolve('');
+      if (file.size > 400000) return resolve('[файл слишком большой для вставки текста: ' + (file.name || '') + ']');
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { resolve(''); };
+      try { fr.readAsText(file); } catch (e) { resolve(''); }
+    });
+  }
+
+  window.buildMessageWithAttachments = async function (msg, attaches) {
+    attaches = attaches || [];
+    if (!attaches.length) return msg;
+    var parts = [String(msg || '').trim()];
+    for (var i = 0; i < attaches.length; i++) {
+      var a = attaches[i];
+      var name = a.name || ('file_' + (i + 1));
+      var body = a.text || a.content || '';
+      if (!body && a.file) {
+        if (a.type && a.type.indexOf('image/') === 0) {
+          body = '[Изображение прикреплено: ' + name + ' — описание по имени файла; бинарные данные в текстовый API не передаются]';
+        } else {
+          body = await readFileAsText(a.file);
+        }
+      }
+      if (body && body.length > 12000) body = body.slice(0, 12000) + '\n…[обрезано]';
+      parts.push('\n\n---\nФайл: ' + name + '\n' + (body || '(пустое содержимое)'));
+    }
+    return parts.join('');
+  };
+
+  window.syncAttachButtonsForLimits = function () {
+    var exhausted = false;
+    try {
+      if (typeof getLimitPercents === 'function') {
+        var p = getLimitPercents();
+        exhausted = !!(p && p.exhausted);
+      }
+    } catch (e) {}
+    document.body.classList.toggle('limits-no-attach', exhausted);
+    // plus menu items
+    document.querySelectorAll('[data-attach-action], .plus-attach-item, #plus-attach-file, #plus-attach-lib').forEach(function (el) {
+      el.style.display = exhausted ? 'none' : '';
+    });
+    // text match fallback
+    document.querySelectorAll('.plus-menu-item, .plus-menu button, #agent-plus-menu button').forEach(function (btn) {
+      var t = (btn.textContent || '');
+      if (/Прикрепить|библиотек|файл/i.test(t)) {
+        btn.style.display = exhausted ? 'none' : '';
+        if (exhausted) btn.setAttribute('disabled', 'disabled');
+        else btn.removeAttribute('disabled');
+      }
+    });
+    var fileInput = document.getElementById('file-input') || document.getElementById('attach-file-input');
+    if (fileInput) fileInput.disabled = !!exhausted;
+  };
+
+  // hook limit UI
+  var _sync = window.syncAllLimitGates;
+  if (typeof _sync === 'function' && !_sync._attachGate) {
+    window.syncAllLimitGates = function () {
+      var r = _sync.apply(this, arguments);
+      try { syncAttachButtonsForLimits(); } catch (e) {}
+      return r;
+    };
+    window.syncAllLimitGates._attachGate = true;
+  }
+  var _hard = window.syncHardLimitUi;
+  if (typeof _hard === 'function' && !_hard._attachGate) {
+    window.syncHardLimitUi = function () {
+      var r = _hard.apply(this, arguments);
+      try { syncAttachButtonsForLimits(); } catch (e) {}
+      return r;
+    };
+    window.syncHardLimitUi._attachGate = true;
+  }
+  setTimeout(function () { try { syncAttachButtonsForLimits(); } catch (e) {} }, 500);
+  console.log('[CN] user format + attach send');
+})();
+
+
+/* === Chat auto-scroll + ↓ button + title helper === */
+(function () {
+  'use strict';
+
+  window.makeChatTitleFromMessage = function (msg) {
+    var t = String(msg || '')
+      .replace(/\[CONTEXT\][\s\S]*?\[\/CONTEXT\]/gi, '')
+      .replace(/\[PROFILE\][\s\S]*?\[\/PROFILE\]/gi, '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#>*_`~]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!t) return 'Новый чат';
+    // skip pure form dumps as title
+    if (/^Ответы на форму:/i.test(t)) t = t.replace(/^Ответы на форму:\s*/i, '').trim() || 'Опрос';
+    if (t.length > 42) t = t.slice(0, 42).replace(/\s+\S*$/, '') + '…';
+    return t || 'Новый чат';
+  };
+
+  window.syncChatSessionBarTitle = function () {
+    try {
+      var el = document.getElementById('chat-bar-title-text') ||
+               document.querySelector('.chat-bar-title-text') ||
+               document.getElementById('chat-session-title-btn');
+      var title = 'Новый чат';
+      if (typeof currentSessionId !== 'undefined' && currentSessionId && chatSessions && chatSessions[currentSessionId]) {
+        title = chatSessions[currentSessionId].title || title;
+      }
+      if (el) {
+        if (el.tagName === 'BUTTON') {
+          var span = el.querySelector('.chat-bar-title-text');
+          if (span) span.textContent = title;
+          else el.textContent = title;
+        } else el.textContent = title;
+      }
+      var path = document.getElementById('chat-path-title');
+      if (path) path.textContent = title;
+    } catch (e) {}
+  };
+
+  function scrollRoot() {
+    return document.getElementById('screen-chat') ||
+           document.querySelector('#screen-chat .chat-scroll') ||
+           document.getElementById('chat-flow');
+  }
+
+  window.scrollChatToBottom = function (force) {
+    try {
+      var root = scrollRoot();
+      var flow = document.getElementById('chat-flow');
+      if (!root) return;
+      var doScroll = function () {
+        root.scrollTop = root.scrollHeight;
+        if (flow && flow !== root) {
+          // also pin last message into view
+          var last = flow.lastElementChild;
+          if (last && last.scrollIntoView) {
+            try { last.scrollIntoView({ block: 'end', behavior: force ? 'auto' : 'smooth' }); } catch (e) {
+              root.scrollTop = root.scrollHeight;
+            }
+          }
+        }
+      };
+      doScroll();
+      requestAnimationFrame(doScroll);
+      setTimeout(doScroll, 50);
+      setTimeout(doScroll, 200);
+    } catch (e) {}
+  };
+
+  window.updateScrollDownBtn = function () {
+    var btn = document.getElementById('chat-scroll-down-btn');
+    var root = scrollRoot();
+    if (!btn || !root) return;
+    var gap = root.scrollHeight - root.scrollTop - root.clientHeight;
+    var show = gap > 120;
+    btn.hidden = !show;
+    btn.classList.toggle('visible', show);
+  };
+
+  window.jumpChatToBottom = function () {
+    scrollChatToBottom(true);
+    updateScrollDownBtn();
+  };
+
+  function ensureBtn() {
+    if (document.getElementById('chat-scroll-down-btn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'chat-scroll-down-btn';
+    btn.className = 'chat-scroll-down-btn';
+    btn.title = 'Вниз';
+    btn.hidden = true;
+    btn.innerHTML = '<span class="material-symbols-rounded">arrow_downward</span>';
+    btn.onclick = function () { jumpChatToBottom(); };
+    var host = document.getElementById('screen-chat') || document.body;
+    host.appendChild(btn);
+  }
+
+  function bind() {
+    ensureBtn();
+    var root = scrollRoot();
+    if (root && !root._cnScrollBound) {
+      root._cnScrollBound = true;
+      root.addEventListener('scroll', function () {
+        updateScrollDownBtn();
+      }, { passive: true });
+    }
+    // auto-scroll when new nodes appear if user near bottom
+    var flow = document.getElementById('chat-flow');
+    if (flow && !flow._cnScrollObs) {
+      flow._cnScrollObs = true;
+      var nearBottom = true;
+      var root2 = scrollRoot();
+      if (root2) {
+        root2.addEventListener('scroll', function () {
+          var gap = root2.scrollHeight - root2.scrollTop - root2.clientHeight;
+          nearBottom = gap < 140;
+          updateScrollDownBtn();
+        }, { passive: true });
+      }
+      new MutationObserver(function () {
+        if (nearBottom || document.body.classList.contains('cn-force-scroll-bottom')) {
+          scrollChatToBottom(false);
+        }
+        updateScrollDownBtn();
+      }).observe(flow, { childList: true, subtree: true });
+    }
+    updateScrollDownBtn();
+  }
+
+  // after AI reply always pin bottom
+  var _createAi = window.createAiMessageElement;
+  // flag force on send
+  var _send = window.sendMsg;
+  if (typeof _send === 'function' && !_send._scrollPin) {
+    // can't easily wrap if already many wrappers - use event
+  }
+
+  document.addEventListener('DOMContentLoaded', bind);
+  setTimeout(bind, 400);
+  setTimeout(bind, 1200);
+  console.log('[CN] chat scroll + titles');
 })();
