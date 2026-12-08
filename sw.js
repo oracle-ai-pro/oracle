@@ -1,112 +1,191 @@
-/* Core Node PWA Service Worker v2.6.2 — cache + calendar notifications */
-const CACHE = 'core-node-pwa-v26-2';
+
+/* Core Node PWA Service Worker v2.6.3
+   Cache + Calendar Notifications
+*/
+
+const CACHE = 'core-node-pwa-v26-3';
+
 const PRECACHE = [
   './',
   './index.html',
   './style.css',
   './script.js',
+  './manifest.json',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-/** @type {Map<string, number>} reminderId -> timeout handle */
 const reminderTimers = new Map();
-/** @type {Map<string, object>} */
 const reminderMeta = new Map();
+
+/* ========== INSTALL ========== */
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE);
+
+      // Each resource is cached independently.
+      // A missing optional file will not break installation.
+      await Promise.all(
+        PRECACHE.map(async (url) => {
+          try {
+            await cache.add(
+              new Request(url, { cache: 'reload' })
+            );
+          } catch (error) {
+            console.warn('[Core Node] Cache skipped:', url);
+          }
+        })
+      );
+
+      await self.skipWaiting();
+    })()
   );
 });
+
+/* ========== ACTIVATE ========== */
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+
+      await Promise.all(
+        keys
+          .filter(
+            (key) =>
+              key.startsWith('core-node-pwa-') &&
+              key !== CACHE
+          )
+          .map((key) => caches.delete(key))
+      );
+
+      await self.clients.claim();
+    })()
   );
 });
 
+/* ========== FETCH ========== */
+
 function isNavigate(req) {
-  return req.mode === 'navigate' ||
-    (req.method === 'GET' && req.headers.get('accept')?.includes('text/html'));
+  return (
+    req.mode === 'navigate' ||
+    (
+      req.method === 'GET' &&
+      req.headers.get('accept')?.includes('text/html')
+    )
+  );
+}
+
+function isStaticAsset(path) {
+  return (
+    /\.(css|js|svg|webmanifest|woff2?|png|jpg|jpeg|webp)$/i.test(path) ||
+    /\/manifest\.json$/i.test(path)
+  );
 }
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+
   if (req.method !== 'GET') return;
+
   const url = new URL(req.url);
+
   if (url.origin !== self.location.origin) return;
 
-  if (isNavigate(req) || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+  // Navigation: network first, cache fallback.
+  if (
+    isNavigate(req) ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('/')
+  ) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+      (async () => {
+        try {
+          const response = await fetch(req);
+
+          if (response.ok) {
+            const cache = await caches.open(CACHE);
+            await cache.put(req, response.clone());
+          }
+
+          return response;
+        } catch (error) {
+          return (
+            await caches.match(req) ||
+            await caches.match('./index.html') ||
+            Response.error()
+          );
+        }
+      })()
     );
+
     return;
   }
 
-  if (/\.(css|js|svg|webmanifest|woff2?|png|jpg|webp)$/i.test(url.pathname)) {
+  // Static resources: cache first, then network.
+  if (isStaticAsset(url.pathname)) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const fetched = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+      (async () => {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(req);
+
+        const networkUpdate = fetch(req)
+          .then(async (response) => {
+            if (response && response.ok) {
+              await cache.put(req, response.clone());
             }
-            return res;
+            return response;
           })
-          .catch(() => cached);
-        return cached || fetched;
-      })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkUpdate.then(() => undefined));
+          return cached;
+        }
+
+        return (await networkUpdate) || Response.error();
+      })()
     );
   }
 });
 
-/* ========== Calendar / Reminders ========== */
+/* ========== CALENDAR / REMINDERS ========== */
 
 function clearReminderTimer(id) {
-  const t = reminderTimers.get(id);
-  if (t != null) {
-    clearTimeout(t);
+  const timer = reminderTimers.get(id);
+
+  if (timer != null) {
+    clearTimeout(timer);
     reminderTimers.delete(id);
   }
+
   reminderMeta.delete(id);
 }
 
 function clearAllReminderTimers() {
-  reminderTimers.forEach((t) => clearTimeout(t));
+  reminderTimers.forEach((timer) => clearTimeout(timer));
+
   reminderTimers.clear();
   reminderMeta.clear();
 }
 
-/**
- * Schedule one reminder.
- * payload: { id, title, fireAt (ms epoch), eventAt?, body?, tag? }
- */
+/* Schedule reminder */
+
 function scheduleReminder(payload) {
   if (!payload || !payload.id) return;
+
   const id = String(payload.id);
+
   clearReminderTimer(id);
 
   const fireAt = Number(payload.fireAt) || 0;
-  const now = Date.now();
-  const delay = fireAt - now;
+  const delay = fireAt - Date.now();
 
-  if (!fireAt || delay < -60_000) {
-    // already long past — skip
-    return;
-  }
+  if (!fireAt || delay < -60000) return;
 
   const meta = {
     id,
@@ -115,35 +194,50 @@ function scheduleReminder(payload) {
     eventAt: payload.eventAt || fireAt,
     tag: payload.tag || ('cn-reminder-' + id)
   };
+
   reminderMeta.set(id, meta);
 
-  // Cap setTimeout (~24 days max is safer; browsers often clamp ~1 day)
   const MAX = 24 * 60 * 60 * 1000;
+
   if (delay > MAX) {
-    // re-check later; store and wake with shorter timer
     const handle = setTimeout(() => {
       reminderTimers.delete(id);
-      scheduleReminder({ ...payload, fireAt });
+      scheduleReminder(payload);
     }, MAX);
+
     reminderTimers.set(id, handle);
     return;
   }
 
-  const wait = Math.max(0, delay);
   const handle = setTimeout(() => {
     reminderTimers.delete(id);
     showReminderNotification(meta);
-  }, wait);
+  }, Math.max(0, delay));
+
   reminderTimers.set(id, handle);
 }
 
+/* Show reminder notification */
+
 function showReminderNotification(meta) {
   const title = meta.title || 'Планы и календарь';
-  const when = meta.eventAt ? new Date(meta.eventAt) : null;
+
+  const when = meta.eventAt
+    ? new Date(meta.eventAt)
+    : null;
+
   const timeStr = when
-    ? when.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? when.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
     : '';
-  const body = meta.body || (timeStr ? ('Событие: ' + timeStr) : 'Напоминание Core Node');
+
+  const body =
+    meta.body ||
+    (timeStr ? 'Событие: ' + timeStr : 'Напоминание Core Node');
 
   const opts = {
     body,
@@ -152,42 +246,57 @@ function showReminderNotification(meta) {
     tag: meta.tag || ('cn-reminder-' + meta.id),
     renotify: true,
     requireInteraction: false,
+
     data: {
       type: 'calendar-reminder',
       reminderId: meta.id,
       eventAt: meta.eventAt || null,
-      url: './index.html?screen=calendar&reminder=' + encodeURIComponent(meta.id)
+      url:
+        './index.html?screen=calendar&reminder=' +
+        encodeURIComponent(meta.id)
     },
+
     actions: [
       { action: 'open', title: 'Открыть календарь' },
       { action: 'dismiss', title: 'Скрыть' }
     ],
+
     vibrate: [120, 60, 120]
   };
 
-  return self.registration.showNotification(title, opts).catch(() => {});
+  return self.registration
+    .showNotification(title, opts)
+    .catch(() => {});
 }
 
-/** Sync full list from page: [{id, title, fireAt, eventAt, body}] */
+/* Sync reminders */
+
 function syncReminders(list) {
   const nextIds = new Set();
+
   (list || []).forEach((item) => {
     if (!item || !item.id) return;
+
     nextIds.add(String(item.id));
     scheduleReminder(item);
   });
-  // cancel removed
+
   [...reminderTimers.keys()].forEach((id) => {
-    if (!nextIds.has(id)) clearReminderTimer(id);
+    if (!nextIds.has(id)) {
+      clearReminderTimer(id);
+    }
   });
 }
 
+/* ========== MESSAGES ========== */
+
 self.addEventListener('message', (event) => {
   const data = event.data;
+
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
     return;
   }
 
@@ -213,66 +322,101 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'SHOW_NOTIFICATION') {
     const title = data.title || 'Core Node';
-    const opts = Object.assign({
-      icon: './icon.svg',
-      badge: './icon.svg',
-      data: data.data || { url: './index.html' }
-    }, data.options || {});
+
+    const opts = Object.assign(
+      {
+        icon: './icon.svg',
+        badge: './icon.svg',
+        data: data.data || { url: './index.html' }
+      },
+      data.options || {}
+    );
+
     if (data.body) opts.body = data.body;
-    event.waitUntil(self.registration.showNotification(title, opts).catch(() => {}));
+
+    event.waitUntil(
+      self.registration
+        .showNotification(title, opts)
+        .catch(() => {})
+    );
   }
 });
 
+/* ========== NOTIFICATION CLICK ========== */
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+
   if (event.action === 'dismiss') return;
 
   const data = event.notification.data || {};
-  const targetUrl = data.url || './index.html?screen=calendar';
+
+  const targetUrl = new URL(
+    data.url || './index.html?screen=calendar',
+    self.registration.scope
+  ).href;
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true
+    }).then(async (list) => {
       for (const client of list) {
-        if (client.url.includes(self.registration.scope.replace(/\/$/, '')) || client.url.includes('index.html')) {
-          if ('focus' in client) {
-            client.postMessage({
-              type: 'NOTIFICATION_CLICK',
-              reminderId: data.reminderId || null,
-              open: 'calendar'
-            });
-            return client.focus();
-          }
+        if (
+          client.url.startsWith(self.registration.scope) ||
+          client.url.includes('index.html')
+        ) {
+          client.postMessage({
+            type: 'NOTIFICATION_CLICK',
+            reminderId: data.reminderId || null,
+            open: 'calendar'
+          });
+
+          return client.focus();
         }
       }
-      if (clients.openWindow) return clients.openWindow(targetUrl);
+
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
     })
   );
 });
 
 self.addEventListener('notificationclose', () => {
-  /* no-op */
+  // No operation.
 });
 
-/* Push (optional future) */
+/* ========== PUSH ========== */
+
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Core Node', body: 'Уведомление', data: { url: './index.html' } };
+  let payload = {
+    title: 'Core Node',
+    body: 'Уведомление',
+    data: { url: './index.html' }
+  };
+
   try {
     if (event.data) {
-      const j = event.data.json();
-      payload = Object.assign(payload, j);
+      payload = Object.assign(payload, event.data.json());
     }
-  } catch (e) {
+  } catch (error) {
     try {
-      payload.body = event.data ? event.data.text() : payload.body;
-    } catch (e2) {}
+      payload.body = event.data
+        ? event.data.text()
+        : payload.body;
+    } catch (error2) {}
   }
+
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: './icon.svg',
-      badge: './icon.svg',
-      data: payload.data || { url: './index.html' },
-      vibrate: [100, 50, 100]
-    }).catch(() => {})
+    self.registration
+      .showNotification(payload.title, {
+        body: payload.body,
+        icon: './icon.svg',
+        badge: './icon.svg',
+        data: payload.data || { url: './index.html' },
+        vibrate: [100, 50, 100]
+      })
+      .catch(() => {})
   );
 });
