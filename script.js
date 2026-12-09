@@ -20139,3 +20139,182 @@ window.hideEccMenus = window.hideEccMenus || function() {
   setTimeout(bind, 1200);
   console.log('[CN] chat scroll + titles');
 })();
+
+
+
+/* === Vision: send images to Gemini / OpenAI (PC) === */
+(function () {
+  'use strict';
+  if (window.__cnVisionPC) return;
+  window.__cnVisionPC = true;
+
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error('no file'));
+      if (typeof file === 'string' && file.indexOf('data:') === 0) {
+        var m0 = file.match(/^data:([^;]+);base64,(.+)$/);
+        if (!m0) return reject(new Error('bad data'));
+        return resolve({ mime: m0[1], b64: m0[2], dataUrl: file });
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var dataUrl = String(reader.result || '');
+        var m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (!m) return reject(new Error('bad data url'));
+        resolve({ mime: m[1], b64: m[2], dataUrl: dataUrl });
+      };
+      reader.onerror = function () { reject(reader.error || new Error('read fail')); };
+      if (file instanceof Blob) reader.readAsDataURL(file);
+      else reject(new Error('not a blob'));
+    });
+  }
+
+  function collectImageAttaches() {
+    var list = [];
+    try {
+      if (typeof CoreState !== 'undefined' && CoreState && CoreState._pendingSendAttaches) {
+        list = CoreState._pendingSendAttaches.slice();
+      } else if (typeof pendingAttachments !== 'undefined' && pendingAttachments) {
+        list = pendingAttachments.slice();
+      }
+    } catch (e) {}
+    return list.filter(function (a) {
+      var ty = (a && (a.type || (a.file && a.file.type))) || '';
+      return String(ty).indexOf('image/') === 0;
+    });
+  }
+
+  async function imagesForApi() {
+    var atts = collectImageAttaches();
+    var out = [];
+    for (var i = 0; i < atts.length; i++) {
+      var a = atts[i];
+      try {
+        var file = a.file || a.blob || null;
+        if (!file && a.previewUrl && String(a.previewUrl).indexOf('data:') === 0) {
+          out.push(await fileToBase64(a.previewUrl));
+          continue;
+        }
+        if (!file && a.previewUrl && String(a.previewUrl).indexOf('blob:') === 0) {
+          file = await (await fetch(a.previewUrl)).blob();
+        }
+        if (file) out.push(await fileToBase64(file));
+      } catch (e) { console.warn('[CN] img encode', e); }
+    }
+    return out.slice(0, 3);
+  }
+
+  function patchGemini(merged, imgs, userMsg) {
+    if (!imgs.length) return merged;
+    var lastIdx = -1;
+    for (var i = merged.length - 1; i >= 0; i--) {
+      if (merged[i].role === 'user') { lastIdx = i; break; }
+    }
+    if (lastIdx < 0) {
+      merged.push({ role: 'user', parts: [{ text: String(userMsg || 'Опиши изображение') }] });
+      lastIdx = merged.length - 1;
+    }
+    var textPart = (merged[lastIdx].parts && merged[lastIdx].parts[0] && merged[lastIdx].parts[0].text) || String(userMsg || '');
+    if (!String(textPart).trim()) textPart = 'Что изображено на картинке? Опиши подробно.';
+    var parts = [{ text: textPart }];
+    imgs.forEach(function (im) {
+      parts.push({ inline_data: { mime_type: im.mime || 'image/png', data: im.b64 } });
+    });
+    merged[lastIdx].parts = parts;
+    return merged;
+  }
+
+  function patchOpenAI(msgs, imgs, userMsg) {
+    if (!imgs.length) return msgs;
+    var last = null;
+    for (var i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'user') { last = msgs[i]; break; }
+    }
+    if (!last) { last = { role: 'user', content: '' }; msgs.push(last); }
+    var text = typeof last.content === 'string' ? last.content : '';
+    if (!String(text).trim()) text = String(userMsg || 'Что на изображении?');
+    var content = [{ type: 'text', text: text }];
+    imgs.forEach(function (im) {
+      content.push({ type: 'image_url', image_url: { url: im.dataUrl || ('data:' + (im.mime || 'image/png') + ';base64,' + im.b64) } });
+    });
+    last.content = content;
+    return msgs;
+  }
+
+  function install() {
+    if (typeof window.callExternalProvider !== 'function' || window.callExternalProvider._visionPC) return;
+    var prev = window.callExternalProvider;
+    window.callExternalProvider = async function (userMsg) {
+      var imgs = [];
+      try { imgs = await imagesForApi(); } catch (e) { imgs = []; }
+      var _fetch = window.fetch;
+      window.fetch = async function (url, opts) {
+        try {
+          if (imgs.length && opts && opts.body && typeof opts.body === 'string') {
+            var u = String(url || '');
+            if (u.indexOf('generativelanguage.googleapis.com') >= 0) {
+              var body = JSON.parse(opts.body);
+              if (body.contents) {
+                body.contents = patchGemini(body.contents, imgs, userMsg);
+                opts = Object.assign({}, opts, { body: JSON.stringify(body) });
+              }
+            } else if (u.indexOf('api.openai.com') >= 0) {
+              var body2 = JSON.parse(opts.body);
+              if (body2.messages) {
+                body2.messages = patchOpenAI(body2.messages, imgs, userMsg);
+                if (body2.model && /mini|lite/i.test(body2.model) && !/gpt-4o|vision/i.test(body2.model)) {
+                  body2.model = 'gpt-4o-mini';
+                }
+                opts = Object.assign({}, opts, { body: JSON.stringify(body2) });
+              }
+            }
+          }
+        } catch (e) { console.warn('[CN] vision inject', e); }
+        return _fetch.call(this, url, opts);
+      };
+      try { return await prev.apply(this, arguments); }
+      finally { window.fetch = _fetch; }
+    };
+    window.callExternalProvider._visionPC = true;
+
+    if (typeof window.sendMsg === 'function' && !window.sendMsg._visionSnapPC) {
+      var sm = window.sendMsg;
+      window.sendMsg = function () {
+        try {
+          if (typeof CoreState !== 'undefined' && CoreState && typeof pendingAttachments !== 'undefined' && pendingAttachments) {
+            CoreState._pendingSendAttaches = pendingAttachments.map(function (a) {
+              return { id: a.id, name: a.name, size: a.size, type: a.type, file: a.file, previewUrl: a.previewUrl };
+            });
+          }
+        } catch (e) {}
+        return sm.apply(this, arguments);
+      };
+      window.sendMsg._visionSnapPC = true;
+    }
+
+    if (typeof window.resolveAiResponse === 'function' && !window.resolveAiResponse._visionHintPC) {
+      var ra = window.resolveAiResponse;
+      window.resolveAiResponse = async function (msg) {
+        var imgs = collectImageAttaches();
+        var s = typeof loadCustomApiState === 'function' ? loadCustomApiState() : null;
+        var hasApi = s && s.enabled && s.key;
+        if (imgs.length && !hasApi) {
+          return {
+            text: 'Прикреплено изображение (**' + (imgs[0].name || 'image') + '**), но сторонний API с vision не включён.\n\n' +
+              'Настройки → **Сторонние API** → Gemini или OpenAI → отправьте скрин снова.\n' +
+              'Без ключа локальная модель не анализирует пиксели.'
+          };
+        }
+        return ra.apply(this, arguments);
+      };
+      window.resolveAiResponse._visionHintPC = true;
+    }
+    console.log('[CN] PC vision attach ready');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  else install();
+  setTimeout(install, 400);
+  setTimeout(install, 1200);
+})();
+
