@@ -9,8 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,400,1,0" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
 
-<style>:root{--bg:#f3f3f3;--card:#fff;--text:#000;--ai:#e9e9eb;--user:#000;--userText:#fff;--accent:#000;--border:#d1d1d6;--sub:#8e8e93;--danger:#ff3b30;--success:#34c759;--warning:#ff9500;--shadow:rgba(0,0,0,.08);--glass:rgba(255,255,255,.78)
-}[data-theme=dark]{--bg:#050505;--card:#0a0a0a;--text:#fff;--ai:#151515;--user:#fff;--userText:#000;--accent:#fff;--border:#38383a;--sub:#98989d;--danger:#ff453a;--success:#30d158;--warning:#ff9f0a;--shadow:rgba(0,0,0,.35);--glass:rgba(10,10,10,.82)
+<style>:root{--bg:#f3f3f3;--card:#fff;--text:#000;--ai:#e9e9eb;--user:#e8e8ed;--userText:#000;--accent:#111;--accent-user:#e8e8ed;--accent-send:#111;--accent-toggle:#111;--accent-tint:0,122,255;--border:#d1d1d6;--sub:#8e8e93;--danger:#ff3b30;--success:#34c759;--warning:#ff9500;--shadow:rgba(0,0,0,.08);--glass:rgba(255,255,255,.78)
+}[data-theme=dark]{--bg:#050505;--card:#0a0a0a;--text:#fff;--ai:#151515;--user:#2a2a2e;--userText:#fff;--accent:#fff;--accent-user:#2a2a2e;--accent-send:#f2f2f7;--accent-toggle:#f2f2f7;--accent-tint:0,122,255;--border:#38383a;--sub:#98989d;--danger:#ff453a;--success:#30d158;--warning:#ff9f0a;--shadow:rgba(0,0,0,.35);--glass:rgba(10,10,10,.82)
 }*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif
 }html,body{width:100%;height:100%;overflow:hidden
 }body{display:flex;justify-content:center;background:var(--bg);color:var(--text)
@@ -250,7 +250,7 @@ body.enterprise-mode .agent-row[data-agent="Конструктор Авторо�
 }.fa-sidebar.open{transform:translateX(0)}.fa-side-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding:0 4px}.fa-side-head h2{font-size:15px;font-weight:900;margin:0}.fa-side-close{width:32px;height:32px;border-radius:10px;border:1px solid var(--border);background:var(--ai);color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center
 }.fa-new-chat{width:100%;padding:11px;border-radius:12px;border:1px solid var(--border);background:var(--text);color:var(--card);font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px
 }.fa-chats-label{font-size:10px;font-weight:800;letter-spacing:.8px;color:var(--sub);text-transform:uppercase;padding:4px 6px 8px}.fa-chats-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:8px}.fa-chat-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:var(--ai);cursor:pointer;text-align:left;color:var(--text);font-size:13px;font-weight:600
-}.fa-chat-item:hover{border-color:var(--border);background:var(--card)}.fa-chat-item.active{border-color:var(--text);background:var(--card)}.fa-chat-item .title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-side-foot{border-top:1px solid var(--border);padding-top:10px;margin-top:4px;display:flex;flex-direction:column;gap:8px}.fa-settings-btn,.fa-reader-btn{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--ai);color:var(--text);font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;position:relative
+}.fa-chat-item:hover{border-color:var(--border);background:var(--card)}.fa-chat-item.active{border-color:var(--text);background:var(--card)}.fa-chat-item .title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-side-foot{border-top:1px solid var(--border);padding-top:10px;margin-top:auto;flex-shrink:0;display:flex;flex-direction:column;gap:8px}.fa-settings-btn,.fa-reader-btn{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--ai);color:var(--text);font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;position:relative
 }.fa-settings-btn:hover,.fa-reader-btn:hover{background:var(--card);border-color:var(--text)}.fa-reader-btn .badge-new{margin-left:auto;padding:3px 7px;border-radius:999px;background:#007aff20;color:#007aff;font-size:9px;font-weight:900
 }.fa-reader-btn .novelty-dot-fa{position:absolute;top:8px;right:8px;width:8px;height:8px;background:var(--danger);border-radius:50%;border:1.5px solid var(--card)
 }#reader-panel{position:fixed;inset:0;z-index:4700;display:none;align-items:stretch;justify-content:center;background:rgba(0,0,0,.55);padding:0;overflow:hidden;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
@@ -267,8 +267,8 @@ body.enterprise-mode .agent-row[data-agent="Конструктор Авторо�
 }.fa-modal-ov.open{display:flex}.fa-modal{width:100%;max-width:360px;padding:18px;border-radius:18px;border:1px solid var(--border);background:var(--card);box-shadow:0 20px 50px var(--shadow)
 }.fa-modal h3{margin:0 0 8px;font-size:16px;font-weight:900}.fa-modal p{margin:0 0 14px;color:var(--sub);font-size:13px;line-height:1.45}.fa-modal input,.fa-modal textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:0;font-size:14px;margin-bottom:12px
 }.fa-modal-actions{display:flex;gap:8px}.fa-modal-actions button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--border);font-weight:800;font-size:13px;cursor:pointer
-}.fa-modal-actions .cancel{background:var(--ai);color:var(--text)}.fa-modal-actions .ok{background:var(--text);color:var(--card);border-color:var(--text)}.fa-modal-actions .danger{background:var(--danger);color:#fff;border-color:var(--danger)}#settings-panel{position:fixed;inset:0;z-index:4600;display:none;align-items:stretch;justify-content:center;background:rgba(0,0,0,.55);padding:0;overflow:hidden;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
-}#settings-panel.open{display:flex}.settings-inner{width:100%;max-width:500px;height:100%;background:var(--card);color:var(--text);display:flex;flex-direction:column;padding:16px 16px 24px;overflow-y:auto;box-shadow:0 0 40px rgba(0,0,0,.35)
+}.fa-modal-actions .cancel{background:var(--ai);color:var(--text)}.fa-modal-actions .ok{background:var(--text);color:var(--card);border-color:var(--text)}.fa-modal-actions .danger{background:var(--danger);color:#fff;border-color:var(--danger)}#settings-panel{position:fixed;inset:0;z-index:12000;display:none;align-items:stretch;justify-content:center;background:rgba(0,0,0,.55);padding:0;overflow:hidden;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)
+}#settings-panel.open{display:flex!important;visibility:visible!important;pointer-events:auto!important;opacity:1!important}.settings-inner{width:100%;max-width:500px;height:100%;background:var(--card);color:var(--text);display:flex;flex-direction:column;padding:16px 16px 24px;overflow-y:auto;box-shadow:0 0 40px rgba(0,0,0,.35)
 }.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-shrink:0}.settings-head h2{font-size:18px;font-weight:900;margin:0}.set-card{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--ai);margin-bottom:12px
 }.set-card h4{margin:0 0 6px;font-size:13px;font-weight:800}.set-card p{margin:0 0 10px;font-size:11px;color:var(--sub);line-height:1.4}.set-row{display:flex;gap:6px;flex-wrap:wrap}.set-row button,.set-card .set-btn{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-weight:700;cursor:pointer
 }.set-row button.active{background:var(--text);color:var(--card);border-color:var(--text)}.menu-btn-left{position:absolute;top:12px;left:15px;z-index:51
@@ -342,7 +342,14 @@ body.auto-ok-running .fa-modal-ov{transition:opacity .6s ease, transform .6s eas
 }.priority-opt small{display:block;font-weight:600;opacity:.75;margin-top:2px;
 }.model-chip-fa{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:var(--sub);letter-spacing:.3px;
 }#ai-head .model-lock{font-size:14px;vertical-align:middle;
-}body[data-accent="green"]{--accent-user:#34c759;--accent-send:#34c759;--accent-toggle:#34c759;--accent:#34c759; }body[data-accent="yellow"]{--accent-user:#ffcc00;--accent-send:#ffcc00;--accent-toggle:#ffcc00;--accent:#e6a800; }body[data-accent="pink"]{--accent-user:#ff2d55;--accent-send:#ff2d55;--accent-toggle:#ff2d55;--accent:#ff2d55; }body[data-accent="orange"]{--accent-user:#ff9500;--accent-send:#ff9500;--accent-toggle:#ff9500;--accent:#ff9500; }body[data-accent="purple"]{--accent-user:#af52de;--accent-send:#af52de;--accent-toggle:#af52de;--accent:#af52de; }.bubble.user{background:var(--accent-user)!important;color:var(--userText)!important;
+}
+body[data-accent="blue"]{--accent-user:#007aff;--accent-send:#007aff;--accent-toggle:#007aff;--accent:#007aff;--accent-tint:0,122,255;}
+body[data-accent="green"]{--accent-user:#34c759;--accent-send:#34c759;--accent-toggle:#34c759;--accent:#34c759;--accent-tint:52,199,89;}
+body[data-accent="yellow"]{--accent-user:#ffcc00;--accent-send:#ffcc00;--accent-toggle:#ffcc00;--accent:#e6a800;--accent-tint:255,204,0;}
+body[data-accent="pink"]{--accent-user:#ff2d55;--accent-send:#ff2d55;--accent-toggle:#ff2d55;--accent:#ff2d55;--accent-tint:255,45,85;}
+body[data-accent="orange"]{--accent-user:#ff9500;--accent-send:#ff9500;--accent-toggle:#ff9500;--accent:#ff9500;--accent-tint:255,149,0;}
+body[data-accent="purple"]{--accent-user:#af52de;--accent-send:#af52de;--accent-toggle:#af52de;--accent:#af52de;--accent-tint:175,82,222;}
+.bubble.user{background:var(--accent-user,var(--user))!important;color:var(--userText)!important;
 }
 /* colored accents: light text on saturated bg (except yellow) */
 body[data-accent="blue"] .bubble.user,
@@ -351,6 +358,28 @@ body[data-accent="pink"] .bubble.user,
 body[data-accent="orange"] .bubble.user,
 body[data-accent="purple"] .bubble.user{color:#fff!important;}
 body[data-accent="yellow"] .bubble.user{color:#1a1a1a!important;}
+.send-btn{background:var(--accent-send,var(--accent))!important;color:#fff!important;}
+.send-btn.active{background:var(--accent-send,var(--accent))!important;color:#fff!important;opacity:1;}
+body[data-theme="dark"] .send-btn.active{color:#000!important;}
+body[data-theme="dark"] .send-btn{color:#000!important;}
+body[data-accent="blue"] .send-btn,
+body[data-accent="blue"] .send-btn.active,
+body[data-accent="green"] .send-btn,
+body[data-accent="green"] .send-btn.active,
+body[data-accent="pink"] .send-btn,
+body[data-accent="pink"] .send-btn.active,
+body[data-accent="orange"] .send-btn,
+body[data-accent="orange"] .send-btn.active,
+body[data-accent="purple"] .send-btn,
+body[data-accent="purple"] .send-btn.active{color:#fff!important;}
+body[data-accent="yellow"] .send-btn,
+body[data-accent="yellow"] .send-btn.active{color:#1a1a1a!important;}
+/* default mono light: black button, white icon */
+body:not([data-accent]) .send-btn,
+body:not([data-accent]) .send-btn.active{background:#111!important;color:#fff!important;}
+body[data-theme="dark"]:not([data-accent]) .send-btn,
+body[data-theme="dark"]:not([data-accent]) .send-btn.active{background:#f2f2f7!important;color:#000!important;}
+
 .send-btn.active{background:var(--accent-send)!important;color:var(--card)!important;}
 body[data-theme="dark"] .send-btn.active{color:#000!important;}
 body[data-accent="blue"] .send-btn.active,
@@ -604,6 +633,47 @@ body:not([data-accent]) .ai-deep-tag,
 body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
 
 #plus-think-deeper{display:none!important;}
+
+/* Accent background tint · BETA */
+body.accent-bg-tint{
+  --bg: color-mix(in srgb, rgb(var(--accent-tint, 0,122,255)) 7%, #f3f3f3);
+  background: var(--bg);
+}
+body[data-theme="dark"].accent-bg-tint{
+  --bg: color-mix(in srgb, rgb(var(--accent-tint, 0,122,255)) 10%, #050505);
+  background: var(--bg);
+}
+body.accent-bg-tint .card{
+  background: color-mix(in srgb, rgb(var(--accent-tint, 0,122,255)) 4%, var(--card));
+}
+body[data-theme="dark"].accent-bg-tint .card{
+  background: color-mix(in srgb, rgb(var(--accent-tint, 0,122,255)) 6%, #0a0a0a);
+}
+.beta-tag{
+  display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;
+  font-size:9px;font-weight:900;letter-spacing:.3px;
+  background:#007aff20;color:#007aff;margin-left:6px;vertical-align:middle;
+}
+
+
+.agent-search:disabled,
+.agent-search[readonly],
+.agent-search[aria-disabled="true"]{
+  opacity:.55;
+  cursor:not-allowed;
+  pointer-events:none;
+  user-select:none;
+  background:var(--ai);
+  color:var(--sub);
+}
+#agent-btn-auto44{
+  border:1px solid color-mix(in srgb, var(--accent,#000) 30%, var(--border));
+  background:color-mix(in srgb, var(--accent,#000) 6%, var(--ai));
+  font-weight:800;
+}
+#agent-btn-auto44:hover{ background:var(--ai); }
+body:not(.enterprise-mode) .agent-list .agent-row:not(.fm-main){ display:none !important; }
+
 </style>
 </head>
 
@@ -648,7 +718,7 @@ body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
    <span class="badge-new" id="reader-badge-new">NEW</span>
    <span class="novelty-dot-fa" id="reader-novelty-dot"></span>
   </button>
-  <button type="button" class="fa-settings-btn" id="fa-open-settings">
+  <button type="button" class="fa-settings-btn" id="fa-open-settings" onclick="try{openSettings()}catch(e){console.error(e)}">
    <span class="material-symbols-rounded">settings</span>
    Настройки
   </button>
@@ -799,6 +869,7 @@ body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
  </div>
 </div>
 
+
 <div id="settings-panel">
  <div class="settings-inner">
  <div class="settings-head">
@@ -829,6 +900,13 @@ body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
     <small>Меньше % лимита · цель подбирается автоматически · стабильнее формулировки</small>
    </div>
    <button type="button" class="fa-toggle" id="toggle-improve-ai" aria-pressed="false" title="Улучшить ответы ИИ"></button>
+  </div>
+  <div class="improve-ai-row" style="margin-top:12px">
+   <div class="txt">
+    <b>Акцент на фоне <span class="beta-tag">BETA</span></b>
+    <small>Слегка подкрашивает фон и карточку выбранным акцентом. Можно выключить.</small>
+   </div>
+   <button type="button" class="fa-toggle" id="toggle-accent-bg" aria-pressed="false" title="Акцент на фоне"></button>
   </div>
  </div>
  <div class="set-card">
@@ -1105,22 +1183,27 @@ body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
  <div class="agent-warn" id="agent-enterprise-warn">
   <span class="material-symbols-rounded">info</span>
   <div>
-   <b>Декабрь 2026.</b>
-   Обычный режим: только <b>Авто (по умолчанию)</b> · модель 4.4.
-   Enterprise: Fast Model, AI Reader, AI Search Packs.
+   <b>С января 2027</b> пропадёт выбор агентов — на замену придут <b>навыки</b> и <b>коннекторы</b>.
   </div>
  </div>
 
  <input class="agent-search"
         id="agent-search"
-        placeholder="Поиск агента...">
+        placeholder="Поиск агентов недоступен"
+        disabled
+        readonly
+        tabindex="-1"
+        aria-disabled="true">
 
- <div class="agent-list">
-
+ <div class="agent-list" id="agent-list">
+  <div class="agent-row fm-main agent-row-default" data-agent="Fast Model 4.4" data-ent-keep="1" id="agent-btn-auto44" role="button">
+   <span class="material-symbols-rounded">auto_awesome</span>
+   <span style="flex:1;font-weight:800">Авто 4.4</span>
+   <span class="fm-check" title="Активна">✓</span>
   </div>
+ </div>
  <p style="margin:10px 0 0;font-size:10px;color:var(--sub);line-height:1.4" id="agent-popup-note">
-  <b>Декабрь 2026:</b> в обычном режиме — <b>Авто (по умолчанию)</b> (Fast Model 4.4).
-  В <b>Enterprise</b> — Fast Model, AI Reader и AI Search Packs.
+  С января 2027 пропадёт выбор агентов в качестве замены на навыки и коннекторы.
  </p>
 
 </div>
@@ -1226,6 +1309,8 @@ body[data-accent="default"] .ai-deep-tag{ color:#007aff; }
  </span>
 </div>
 
+
+</div><!-- /#main-card -->
 <script>"use strict";
 
 /* ===== Enterprise mode (URL + sessionStorage) ===== */
@@ -3016,6 +3101,135 @@ if(state.agent?.name==="Ask Event")
     Скачать Kosmo Level 3.4
    </a>
   `;
+
+ /* ===== Knowledge base · вариативные ответы на типовые вопросы ===== */
+ function matchAny(str, words){
+  return words.some(w => str.includes(w));
+ }
+ // 1. RTW 3.2 REM vs 3.3 on Developer
+ if(
+  matchAny(x, ["rtw 3.2","rtw3.2","3.2 rem","почему rtw","почему на developer","developer kosmo","dev-платформ","dev платформ"]) ||
+  (matchAny(x, ["rtw","rem"]) && matchAny(x, ["3.3","обнов","почему","developer","разработ"]))
+ ){
+  return `
+   <b>RTW 3.2 REM на Developer Kosmo Level</b>
+   <br><br>
+   Версия <b>RTW 3.2 REM</b> сохраняется на DEV-платформе ради <b>100% стабильности</b> рабочей среды.
+   <br><br>
+   В отличие от внешней витрины <b>Store</b>, где тестируется кастомный интерфейс, на <b>Developer Kosmo Level</b> критически важна бесперебойная работа:
+   <br>• Oracle Notepad
+   <br>• JSON-Конструктор
+   <br>• Песочница
+   <br><br>
+   Перенос кастомных компонентов <b>RTW 3.3</b> в ультра-лёгкий стандарт REM (~0.563 КБ) состоится только после их полной отладки на Store — чтобы избежать сбоев при сборке паков.
+   <br><br>
+   <small>Источник · внутренняя политика DEV / Store</small>
+  `;
+ }
+ // 2. Sync Core Node PRO ↔ Oracle Notepad
+ if(
+  matchAny(x, ["сквозн","синхрониз","oracle notepad","oracle_chat_sessions"]) ||
+  (matchAny(x, ["core node","core node pro"]) && matchAny(x, ["notepad","синхрон","обмен","чат"]))
+ ){
+  return `
+   <b>Сквозная синхронизация · Core Node PRO ↔ Oracle Notepad</b>
+   <br><br>
+   Оба модуля используют единый ключ сессий <code>oracle_chat_sessions</code> в <b>localStorage</b>.
+   <br><br>
+   Каждые <b>2 минуты</b> или после ключевых правок чаты, заметки и JSON-структуры автоматически сохраняются в памяти браузера.
+   <br><br>
+   Можно начать диалог в <b>Core Node</b> и сразу продолжить работу над кодом в <b>Oracle Notepad</b> без потери данных.
+   <br><br>
+   <small>Bridge / FA Plugin усиливает перенос по явному действию (ПКМ), а не авто-дампом всего подряд.</small>
+  `;
+ }
+ // 3. Приостановка Ядра / Режим подушки
+ if(
+  matchAny(x, ["приостановка ядра","режим подушки","pillow","screensaver","заставк"]) ||
+  (matchAny(x, ["подушк","приостанов"]) && matchAny(x, ["ядро","core","режим","rgb"]))
+ ){
+  return `
+   <b>«Приостановка Ядра» и «Режим подушки»</b>
+   <br><br>
+   Это функции защиты ресурсов устройства и зрения напарника.
+   <br><br>
+   Если отойти от экрана на <b>5–20 минут</b>, ядро показывает анимированную заставку с пузырями и снижает нагрузку на процессор.
+   <br><br>
+   <b>Режим подушки</b> полностью выключает лишние RGB-краски, делая интерфейс комфортным для работы ночью (приглушённая палитра, без «кислотных» акцентов).
+  `;
+ }
+ // 4. Split View
+ if(
+  matchAny(x, ["split view","splitview","split-view","разделить экран","параллельн"]) ||
+  (x.includes("split") && matchAny(x, ["view","режим","чат","ридер","notepad"]))
+ ){
+  return `
+   <b>Split View</b>
+   <br><br>
+   Split View делит экран на <b>две независимые</b> рабочие области. Можно запустить одновременно:
+   <br>• Чат + Ридер
+   <br>• Чат + Oracle Notepad
+   <br>• два чата сразу
+   <br><br>
+   Ширину панелей удобно регулировать.
+   <br><br>
+   <b>Важно:</b> Split View рекомендуется на устройствах с <b>большим экраном</b> (планшет / ПК). На узком телефоне панели будут тесными.
+  `;
+ }
+ // 5. Kosmo Level Store RTW 3.3
+ if(
+  matchAny(x, ["витрин","kosmo level store","rtw 3.3","true black"]) ||
+  (matchAny(x, ["store","витрин"]) && matchAny(x, ["3.3","изменил","дизайн","обнов","recommendations"]))
+ ){
+  return `
+   <b>Kosmo Level Store · RTW 3.3</b>
+   <br><br>
+   Витрина получила глубокий дизайн <b>True Black</b> (<code>#050505</code>) с бирюзовым акцентом (<code>#0b5394</code>).
+   <br><br>
+   На главный экран вынесены ключевые контентные блоки:
+   <br>• ★ <b>Recommendations</b>
+   <br>• 🕮 <b>Historys</b>
+   <br>• ✦ <b>AI</b>
+   <br><br>
+   <small>Кастомный UI Store обкатывается отдельно от стабильного REM на Developer.</small>
+  `;
+ }
+ // 6. Каталог паков / ивент / More
+ if(
+  matchAny(x, ["каталог пак","action kosmo","адвент","праздничн","ивент","events","⋯ more","меню more"]) ||
+  (matchAny(x, ["пак","pack","event","ивент"]) && matchAny(x, ["где найти","где смотреть","как открыть","меню","каталог"]))
+ ){
+  return `
+   <b>Каталог паков и праздничный ивент</b>
+   <br><br>
+   Служебные и праздничные разделы вынесены в кастомное меню <b>⋯ More</b> на верхней панели.
+   <br><br>
+   Там расположены:
+   <br>• 📦 <b>Packs</b> — каталог паков
+   <br>• ⚑ <b>Events</b> — ивенты
+   <br>• 🎄 <b>Action Kosmo</b> — праздничная вкладка с адвент-календарём
+  `;
+ }
+ // 7. Лимиты ИИ (общая справка; FA локально чуть дешевле — но ответ по «ядру»)
+ if(
+  matchAny(x, ["как счита","как рассчит","лимит на ии","лимиты ии","лимит запрос","расход лимит","сколько %"]) ||
+  (matchAny(x, ["лимит"]) && matchAny(x, ["как","процент","символ","нагрузк","сообщен"]))
+ ){
+  return `
+   <b>Как считаются лимиты на ИИ-запросы</b>
+   <br><br>
+   Система делит сообщения по уровню нагрузки:
+   <br>• короткие реплики (до ~50 символов) — порядка <b>~0.5%</b> (в FA 4.4 ещё мягче для коротких)
+   <br>• обычные ответы — единицы процентов
+   <br>• сложные задачи (анализ кода, тяжёлые проекты, генерация визуалов) — примерно <b>15–50%</b>
+   <br><br>
+   Так ядро защищается от «перегрева» и спам-разгона. При <b>100%</b> окно блокируется до сброса по таймеру (сбросить вручную нельзя).
+   <br><br>
+   <small>Точные цифры окна 3–24 ч и недели — в «Лимиты и Использование».</small>
+  `;
+ }
+
+
  if(
   x.includes("привет")||
   x.includes("йоу")||
@@ -3546,7 +3760,7 @@ function toggleAgentPopup(){
    ?"none"
    :"block";
  if(agentPopup.style.display==="block"){
-  $("agent-search")?.focus();
+  /* search disabled */
   scheduleAutoOk();
  }else{
   hideAutoOk();
@@ -4385,25 +4599,100 @@ function closeSidebar(){
  $("sidebar-overlay")?.classList.remove("open");
  closeFaCtx();
 }
+
+(function ensureSettingsPanelRoot(){
+  function move(){
+    try{
+      const panel = document.getElementById("settings-panel");
+      if(panel && panel.parentElement !== document.body){
+        document.body.appendChild(panel);
+      }
+      // ensure fixed layer styles
+      if(panel){
+        panel.style.position = "fixed";
+        panel.style.inset = "0";
+        panel.style.zIndex = "12000";
+      }
+    }catch(e){}
+  }
+  move();
+  document.addEventListener("DOMContentLoaded", move);
+  window.addEventListener("load", move);
+})();
+
 function openSettings(){
- closeSidebar();
- closePlusMenu();
- try{commandPopup.style.display="none";}catch(e){}
- try{agentPopup.style.display="none";}catch(e){}
+ try{ closeSidebar(); }catch(e){}
+ try{ closePlusMenu(); }catch(e){}
+ try{ if(typeof commandPopup!=="undefined" && commandPopup) commandPopup.style.display="none"; }catch(e){}
+ try{ if(typeof agentPopup!=="undefined" && agentPopup) agentPopup.style.display="none"; }catch(e){}
+ try{ if(typeof menu!=="undefined" && menu) menu.style.display="none"; }catch(e){}
+ try{ if(typeof resizeMenu!=="undefined" && resizeMenu) resizeMenu.style.display="none"; }catch(e){}
+ const panel = document.getElementById("settings-panel") || (typeof $==="function" ? $("settings-panel") : null);
+ if(!panel){
+  try{ showAlert("Панель настроек не найдена"); }catch(e){ console.error("settings-panel missing"); }
+  return;
+ }
+ try{ if(panel.parentElement !== document.body) document.body.appendChild(panel); }catch(e){}
  document.body.classList.add("settings-open");
- $("settings-panel")?.classList.add("open");
- scheduleAutoOk();
- const th=document.body.dataset.theme||"light";
- $("set-theme-light")?.classList.toggle("active",th==="light");
- $("set-theme-dark")?.classList.toggle("active",th==="dark");
- const st=$("set-core-status-line");
- if(st) st.textContent="Статус: "+(state.core?"connected":"offline");
+ panel.classList.add("open");
+ panel.style.cssText = "display:flex!important;position:fixed!important;inset:0!important;z-index:12000!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;align-items:stretch;justify-content:center;background:rgba(0,0,0,.55);";
+ panel.setAttribute("aria-hidden", "false");
+ try{ scheduleAutoOk(); }catch(e){}
+ try{
+  const mode = localStorage.getItem("fastAssistant.themeMode") || "system";
+  document.querySelectorAll("[data-theme-set]").forEach(b=>{
+   b.classList.toggle("active", b.dataset.themeSet===mode);
+  });
+ }catch(e){}
+ try{
+  const st=document.getElementById("set-core-status-line");
+  if(st) st.textContent="Статус: "+((state&&state.core)?"connected":"offline");
+ }catch(e){}
+ try{ if(typeof loadAccent==="function") loadAccent(); }catch(e){}
+ try{ if(typeof applyAccentBgTint==="function") applyAccentBgTint(isAccentBgTintEnabled()); }catch(e){}
+ try{
+  const imp=document.getElementById("toggle-improve-ai");
+  if(imp){
+   const on=localStorage.getItem("fastAssistant.improveAI")==="1";
+   imp.classList.toggle("on", on);
+   imp.setAttribute("aria-pressed", on?"true":"false");
+  }
+ }catch(e){}
 }
 function closeSettings(){
- $("settings-panel")?.classList.remove("open");
+ const panel = document.getElementById("settings-panel") || (typeof $==="function" ? $("settings-panel") : null);
+ if(panel){
+  panel.classList.remove("open");
+  panel.style.display = "none";
+  panel.setAttribute("aria-hidden", "true");
+ }
  document.body.classList.remove("settings-open");
 }
-document.addEventListener("DOMContentLoaded",()=>{});
+function wireSettingsOpeners(){
+ const open = function(e){
+  try{ if(e){ e.preventDefault(); e.stopPropagation(); } }catch(err){}
+  openSettings();
+ };
+ ["fa-open-settings","menu-settings-action"].forEach(id=>{
+  const el = document.getElementById(id);
+  if(el && !el.dataset.settingsWired){
+   el.dataset.settingsWired = "1";
+   el.addEventListener("click", open);
+  }
+ });
+ const closeBtn = document.getElementById("settings-close-btn");
+ if(closeBtn && !closeBtn.dataset.settingsWired){
+  closeBtn.dataset.settingsWired = "1";
+  closeBtn.addEventListener("click", function(e){ e.stopPropagation(); closeSettings(); });
+ }
+ const panel = document.getElementById("settings-panel");
+ if(panel && !panel.dataset.settingsWired){
+  panel.dataset.settingsWired = "1";
+  panel.addEventListener("click", function(e){ if(e.target===panel) closeSettings(); });
+ }
+}
+
+document.addEventListener("DOMContentLoaded",()=>{ try{ wireSettingsOpeners(); }catch(e){} try{ const p=document.getElementById("settings-panel"); if(p&&p.parentElement!==document.body) document.body.appendChild(p); }catch(e){} });
 window.addEventListener("load",()=>{
  try{
   const map=loadFaChats();
@@ -4454,11 +4743,7 @@ window.addEventListener("load",()=>{
  $("sidebar-overlay")?.addEventListener("click",closeSidebar);
  $("fa-new-chat-btn")?.addEventListener("click",newFaChat);
  $("fa-new-note-btn")?.addEventListener("click",newFaNote);
- $("fa-open-settings")?.addEventListener("click",openSettings);
- $("settings-close-btn")?.addEventListener("click",closeSettings);
- $("settings-panel")?.addEventListener("click",(e)=>{
-  if(e.target===$("settings-panel")) closeSettings();
- });
+ try{ wireSettingsOpeners(); }catch(e){ console.warn("wireSettings", e); }
  $("fa-ctx-menu")?.querySelectorAll("button").forEach(btn=>{
   btn.addEventListener("click",()=>{
    const act=btn.dataset.act;
@@ -5393,9 +5678,30 @@ function applyAccent(name){
   document.querySelectorAll(".accent-swatch").forEach(b=>{
     b.classList.toggle("active", b.dataset.accent===n);
   });
+  // re-apply tint vars for default mono
+  try{ applyAccentBgTint(isAccentBgTintEnabled()); }catch(e){}
+}
+const FA_ACCENT_BG_KEY = "fastAssistant.accentBgTint";
+function isAccentBgTintEnabled(){
+  try{ return localStorage.getItem(FA_ACCENT_BG_KEY)==="1"; }catch(e){ return false; }
+}
+function applyAccentBgTint(on){
+  on = !!on;
+  try{ document.body.classList.toggle("accent-bg-tint", on); }catch(e){}
+  try{ localStorage.setItem(FA_ACCENT_BG_KEY, on?"1":"0"); }catch(e){}
+  const tgl = document.getElementById("toggle-accent-bg");
+  if(tgl){
+    tgl.classList.toggle("on", on);
+    tgl.setAttribute("aria-pressed", on?"true":"false");
+  }
+}
+function setAccentBgTint(on){
+  applyAccentBgTint(on);
+  try{ showAlert(on?"Акцент на фоне: вкл (BETA)":"Акцент на фоне: выкл"); }catch(e){}
 }
 function loadAccent(){
   try{ applyAccent(localStorage.getItem(FA_ACCENT_KEY)||"default"); }catch(e){ applyAccent("default"); }
+  try{ applyAccentBgTint(isAccentBgTintEnabled()); }catch(e){}
 }
 function applyThemeMode(mode){
   mode = mode || "system";
@@ -6364,8 +6670,8 @@ function lockAgentsDecember(){
   const note = document.getElementById("agent-popup-note");
   if(note){
     note.innerHTML = ent
-      ? "<b>Enterprise:</b> доступны Авто (по умолчанию), AI Reader и AI Search Packs."
-      : "<b>Декабрь 2026:</b> в обычном режиме <b>Авто (по умолчанию)</b>. Остальные агенты — в Enterprise.";
+      ? "<b>Enterprise:</b> с января 2027 — навыки и коннекторы. Сейчас: Авто 4.4."
+      : "<b>Декабрь 2026:</b> С января 2027 пропадёт выбор агентов → навыки и коннекторы. Сейчас доступен <b>Авто 4.4</b>.";
   }
 }
 
@@ -6755,6 +7061,66 @@ window.faSetLimitPct = function(pct){
     try{ showAlert("Лимит окна: "+pct+"%"); }catch(e){}
   }catch(e){ console.error(e); }
 };
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  try{ applyAccentBgTint(isAccentBgTintEnabled()); }catch(e){}
+  const ab = document.getElementById("toggle-accent-bg");
+  if(ab && !ab.dataset.wired){
+    ab.dataset.wired = "1";
+    ab.addEventListener("click", ()=> setAccentBgTint(!isAccentBgTintEnabled()));
+  }
+});
+
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape"){
+    try{
+      const p=document.getElementById("settings-panel");
+      if(p && p.classList.contains("open")) closeSettings();
+    }catch(err){}
+  }
+});
+
+/* Settings open · event delegation (robust) */
+document.addEventListener("click", function(e){
+  const t = e.target && e.target.closest && e.target.closest("#fa-open-settings, #menu-settings-action, [data-open-settings]");
+  if(!t) return;
+  e.preventDefault();
+  e.stopPropagation();
+  try{ openSettings(); }catch(err){ console.error(err); }
+}, true);
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  const btn = document.getElementById("agent-btn-auto44");
+  if(btn && !btn.dataset.wired){
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", ()=>{
+      try{
+        if(typeof selectAgent==="function") selectAgent("Fast Model 4.4","auto_awesome", true);
+        else {
+          state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+          try{ updateAgentUI(); }catch(e){}
+        }
+      }catch(e){}
+      try{
+        const p = document.getElementById("agent-popup");
+        if(p) p.style.display = "none";
+      }catch(e){}
+      try{ showAlert("Авто 4.4"); }catch(e){}
+    });
+  }
+  const search = document.getElementById("agent-search");
+  if(search){
+    search.disabled = true;
+    search.readOnly = true;
+    search.tabIndex = -1;
+    search.placeholder = "Поиск агентов недоступен";
+  }
+  // note always
+  const note = document.getElementById("agent-popup-note");
+  if(note) note.textContent = "С января 2027 пропадёт выбор агентов в качестве замены на навыки и коннекторы.";
+  const warn = document.querySelector("#agent-enterprise-warn div");
+  if(warn) warn.innerHTML = "<b>С января 2027</b> пропадёт выбор агентов — на замену придут <b>навыки</b> и <b>коннекторы</b>.";
+});
 
 window.FastAssistant={
  status:()=>({
