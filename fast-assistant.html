@@ -716,6 +716,12 @@ body.pack-active-mode #ai-head::after{
   color:var(--sub);font-weight:800;letter-spacing:.3px;
 }
 
+
+body:not(.enterprise-mode) .agent-list .agent-row:not([data-agent="Fast Model 4.4"]){display:none!important;pointer-events:none!important}
+body:not(.enterprise-mode) #plus-agent{display:none!important}
+body.pack-active-mode .agent-home .agent-hero--builder,
+body.pack-active-mode [data-agent="Builder"]{display:none!important}
+
 </style>
 </head>
 
@@ -969,6 +975,18 @@ body.pack-active-mode #ai-head::after{
   <h4>Лимиты и Использование <span class="limit-badge-beta">BETA</span></h4>
   <p>Шкалы 3–24 ч и неделя · правила расхода · без ручного сброса</p>
  </div>
+ 
+ <div class="set-card" id="set-card-general">
+  <h4>Общее</h4>
+  <div class="improve-ai-row" style="margin-top:6px">
+   <div class="txt">
+    <b>Чаты из сервисов в список</b>
+    <small>Если выкл. — ссылки вроде ?active_Kosmo_Level_… открывают <b>временный чат</b> и не засоряют список. Вкл. — сохранять в список чатов.</small>
+   </div>
+   <button type="button" class="fa-toggle" id="toggle-service-chats" aria-pressed="false" title="Чаты из сервисов"></button>
+  </div>
+ </div>
+
  <div class="set-card">
   <h4>О приложении</h4>
   <p>Fast Assistant <b>4.4</b> · Bridge PRO · satellite для Core Node 2.6 PRO</p>
@@ -1904,6 +1922,13 @@ function setInputCentered(v){
 }
 function renderHome(){
  clearHome();
+ try{
+  if(!document.body.classList.contains("enterprise-mode")){
+    if(!state.agent || !isAutoAgent(state.agent.name)){
+      state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+    }
+  }
+ }catch(e){}
  const a=state.agent?.name;
  function homeHero(icon,title,sub,tone){
   const t = tone ? ` agent-hero--${tone}` : "";
@@ -7189,29 +7214,166 @@ document.addEventListener("DOMContentLoaded", ()=>{
 });
 
 /* ===== Active Pack mode (?active_Kosmo_Level_1.0=true) · Worldpack-style ===== */
+
 const ACTIVE_PACK_REGISTRY = {
   "1.0": {
-    id: "kosmo-1.0",
-    label: "Kosmo Level 1.0",
-    version: "1.0",
-    developer: "Oleksandr",
-    releaseDate: "21.08.2024",
-    rooms: "11 комнат",
-    worlds: "3 мира",
-    achievements: "Отключены",
-    bugs: true,
-    blurb: "Это самая первая версия Kosmo Level. Изменений, добавлений или удалений относительно прошлых версий нет — точка отсчёта проекта.",
-    chips: [
-      "Кто разработчик?",
-      "Много ли там багов?",
-      "Сколько комнат и миров?",
-      "Когда вышла 1.0?",
-      "Есть ли достижения?",
-      "Что нового в 1.0?",
-      "Это архивная версия?"
-    ]
+    id:"kosmo-1.0", label:"Kosmo Level 1.0", version:"1.0",
+    developer:"Oleksandr", releaseDate:"21.08.2024",
+    rooms:"11 комнат", worlds:"3 мира", achievements:"Отключены", bugs:true,
+    blurb:"Самая первая версия Kosmo Level. Изменений относительно прошлых версий нет — точка отсчёта.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>Oleksandr</b>."},
+      {q:"Много ли там багов?", a:"<b>Да, багов много</b> — это самая первая версия."},
+      {q:"Сколько комнат и миров?", a:"<b>11 комнат</b> и <b>3 мира</b>."},
+      {q:"Когда вышла 1.0?", a:"Дата выхода: <b>21.08.2024</b>."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."},
+      {q:"Что нового в 1.0?", a:"Это первая версия — отдельного списка «что нового» нет."},
+      {q:"Это архивная версия?", a:"Да, архивная линейка. Для актуального опыта — <b>Kosmo Level Latest</b>."}
+    ],
+    chips:["Кто разработчик?","Много ли там багов?","Сколько комнат и миров?","Когда вышла 1.0?","Есть ли достижения?","Что нового в 1.0?"]
+  },
+  "2.0": {
+    id:"kosmo-2.0", label:"Kosmo Level 2.0", version:"2.0",
+    developer:"Oleksandr", releaseDate:"23.08.2024",
+    rooms:"27 комнат", worlds:"7 миров", achievements:"Отключены", bugs:false,
+    blurb:"Расширение: новые комнаты и миры, правки 1-го мира.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>Oleksandr</b>."},
+      {q:"Сколько комнат?", a:"<b>27 комнат</b> и <b>7 миров</b>."},
+      {q:"Что нового в 2.0?", a:"<b>Добавления:</b> новые комнаты и миры.<br><b>Изменения:</b> 3 комната 1 мира; полностью изменена 1 комната 1 мира."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."},
+      {q:"Информация о версии", a:"<b>2.0</b> · 23.08.2024 · Oleksandr · 27 комнат / 7 миров · достижения отключены."}
+    ],
+    chips:["Что нового в 2.0?","Сколько комнат?","Кто разработчик?","Есть ли достижения?","Информация о версии"]
+  },
+  "2.2": {
+    id:"kosmo-2.2", label:"Kosmo Level 2.2", version:"2.2",
+    developer:"Oleksandr", releaseDate:"24.08.2024",
+    rooms:"41 комната", worlds:"9 миров", achievements:"Отключены", bugs:false,
+    blurb:"2 новых мира, туториалы, первый уровень Предателя; удалена 5 комната 1 мира.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>Oleksandr</b>."},
+      {q:"Сколько комнат?", a:"<b>41 комната</b> и <b>9 миров</b>."},
+      {q:"Что нового в 2.2?", a:"<b>Добавления:</b> 2 новых мира; туториалы и текст в 1 комнату 1 мира; первый уровень Предателя.<br><b>Удаления:</b> 5 комната в первом мире."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."}
+    ],
+    chips:["Что нового в 2.2?","Сколько комнат?","Кто разработчик?","Есть ли достижения?"]
+  },
+  "2.5": {
+    id:"kosmo-2.5", label:"Kosmo Level 2.5", version:"2.5",
+    developer:"Oleksandr", releaseDate:"01.09.2024",
+    rooms:"54 комнаты", worlds:"11 миров", achievements:"Отключены", bugs:false,
+    blurb:"Спидраны, Красная/Зелёная Кошка, уровень Предателя, миры 9–10 (Update28).",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>Oleksandr</b>."},
+      {q:"Сколько комнат?", a:"<b>54 комнаты</b> и <b>11 миров</b>."},
+      {q:"Что нового в 2.5?", a:"<b>Добавления:</b> спидраны; Красная и Зелёная Кошка (1 ур. 1 мира); первый уровень Предателя; 9 и 10 мир (Update28).<br><b>Исправления:</b> 4 мир, уровень Предателя, сюжет 8 мира.<br><b>Удаления/правки:</b> цвет в 3 ур. 4 мира; лазеры 1 ур. 1 мира; переделан 4 ур. 6 мира."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."}
+    ],
+    chips:["Что нового в 2.5?","Сколько комнат?","Кто разработчик?","Есть ли достижения?"]
+  },
+  "2.8": {
+    id:"kosmo-2.8", label:"Kosmo Level 2.8", version:"2.8",
+    developer:"Oleksandr", releaseDate:"04.10.2024",
+    rooms:"54 комнаты", worlds:"11 миров", achievements:"Испорчены", bugs:false,
+    blurb:"Добавлен 11 мир; правки багов и уровня Предателя; удалён «Страх Уровней».",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>Oleksandr</b>."},
+      {q:"Сколько комнат?", a:"<b>54 комнаты</b> и <b>11 миров</b>."},
+      {q:"Что нового в 2.8?", a:"<b>Добавления:</b> 11 мир.<br><b>Исправления:</b> баги; уровень Предателя.<br><b>Удаления:</b> Страх Уровней."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Испорчены</b>."}
+    ],
+    chips:["Что нового в 2.8?","Сколько комнат?","Кто разработчик?","Есть ли достижения?"]
+  },
+  "2.9": {
+    id:"kosmo-2.9", label:"Kosmo Level 2.9", version:"2.9",
+    developer:"KosmoLevel", releaseDate:"22.03.2025",
+    rooms:"89 комнат", worlds:"13 миров", achievements:"Отключены", bugs:false,
+    blurb:"Добавлен 0 мир (как из Учения Космо Уровней); исправлены баги.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>KosmoLevel</b>."},
+      {q:"Сколько комнат?", a:"<b>89 комнат</b> и <b>13 миров</b>."},
+      {q:"Что нового в 2.9?", a:"<b>Добавления:</b> 0 мир как из Учения Космо Уровней.<br><b>Исправления:</b> баги."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."}
+    ],
+    chips:["Что нового в 2.9?","Сколько комнат?","Кто разработчик?","Есть ли достижения?"]
+  },
+  "3.0": {
+    id:"kosmo-3.0", label:"Kosmo Level 3.0", version:"3.0",
+    developer:"KosmoLevel", releaseDate:"22.09.2025",
+    rooms:"—", worlds:"—", achievements:"Отключены", bugs:false,
+    supportEnd:"22.09.2026",
+    blurb:"3 концовка с канализацией; удалены Run с 4 мира и 0 мир.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>KosmoLevel</b>."},
+      {q:"Что нового в 3.0?", a:"<b>Добавления:</b> 3 концовка с канализацией.<br><b>Исправления:</b> баги.<br><b>Удаления:</b> уровень Run с 4 мира; 0 мир."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."},
+      {q:"Информация о версии", a:"<b>3.0</b> · выход 22.09.2025 · поддержка до 22.09.2026 · KosmoLevel."}
+    ],
+    chips:["Что нового в 3.0?","Кто разработчик?","Есть ли достижения?","Информация о версии"]
+  },
+  "3.1": {
+    id:"kosmo-3.1", label:"Kosmo Level 3.1", version:"3.1",
+    developer:"KosmoLevel", releaseDate:"16.10.2025",
+    rooms:"Ещё считается", worlds:"Ещё считается", achievements:"Отключены", bugs:false,
+    supportEnd:"16.10.2026",
+    blurb:"Официальный патчноут без детального списка исправлений. Поддержка KLL завершена 16.10.2026.",
+    faq:[
+      {q:"Кто разработчик?", a:"Разработчик: <b>KosmoLevel</b>."},
+      {q:"Что нового в 3.1?", a:"Исправления в официальном патчноуте не расписаны подробно."},
+      {q:"Есть ли достижения?", a:"Достижения: <b>Отключены</b>."},
+      {q:"Информация о версии", a:"<b>3.1</b> · 16.10.2025 · поддержка до 16.10.2026 · KosmoLevel."}
+    ],
+    chips:["Что нового в 3.1?","Кто разработчик?","Есть ли достижения?","Информация о версии"]
+  },
+  "3.2": {
+    id:"kosmo-3.2", label:"Kosmo Level 3.2", version:"3.2",
+    developer:"KosmoLevel", releaseDate:"14.12.2025",
+    rooms:"68 комнат", worlds:"12 миров", achievements:"Отключены", bugs:false,
+    supportEnd:"16.12.2026",
+    blurb:"Удалён уровень предателя (повреждён); World 7 → Hookshot; добавлен World 12; правки багов.",
+    faq:[
+      {q:"Что нового в 3.2?", a:"<b>Изменения 3.2:</b><br>• Технически удалён уровень предателя (новый вид посмотреть нельзя, уровень повреждён).<br>• World 7 полностью аннулирован (новая способность Hookshot).<br>• Добавлен World 12 (небольшой, очень сложный).<br>• Исправлены многие баги."},
+      {q:"Сколько комнат в паке 3.2?", a:"<b>68 комнат</b> и <b>12 миров</b>."},
+      {q:"Кто разработчик?", a:"Разработчик: <b>KosmoLevel</b>."},
+      {q:"Есть ли достижения?", a:"Достижения в 3.2: <b>Отключены</b>."},
+      {q:"Информация о версии", a:"<b>3.2</b> · 14.12.2025 · поддержка KLL до 16.12.2026 · 12 миров / 68 комнат · KosmoLevel."}
+    ],
+    chips:["Что нового в 3.2?","Сколько комнат в паке 3.2?","Кто разработчик?","Есть ли достижения?","Информация о версии"]
+  },
+  "3.3": {
+    id:"kosmo-3.3", label:"Kosmo Level 3.3", version:"3.3",
+    developer:"Team2013 и KosmoOleksandr", releaseDate:"26.04.2026",
+    rooms:"72 комнаты", worlds:"12 миров", achievements:"Отключены", bugs:false,
+    blurb:"Круглые щиты в 11 мире; порядок комнат; правки 1 мира.",
+    faq:[
+      {q:"Что нового в 3.3?", a:"<b>Добавления:</b> все щиты круглые в 11 мире.<br><b>Исправления:</b> баги; комнаты в правильном порядке; правки 1 мира.<br><b>Удаления:</b> не найдено."},
+      {q:"Сколько комнат в паке 3.3?", a:"В 3.3: <b>72 комнаты</b> и <b>12 миров</b>."},
+      {q:"Кто разработчик?", a:"Команда <b>Team2013</b> и <b>KosmoOleksandr</b>."},
+      {q:"Есть ли достижения?", a:"Достижения в 3.3: <b>Отключены</b>."},
+      {q:"Информация о версии", a:"<b>3.3</b> · 26.04.2026 · достижения отключены · Team2013, KosmoOleksandr."},
+      {q:"пасхалка", a:"Секрет: в коде пака спрятано имя <b>Мурзик</b>."}
+    ],
+    chips:["Что нового в 3.3?","Сколько комнат в паке 3.3?","Кто разработчик?","Есть ли достижения?","Информация о версии"]
+  },
+  "3.4": {
+    id:"kosmo-3.4", label:"Kosmo Level 3.4", version:"3.4",
+    developer:"Team2013", releaseDate:"—",
+    rooms:"87 комнат", worlds:"13 миров", achievements:"Отключены", bugs:false,
+    download:"https://oracle-ai-pro.github.io/oracle/packs/Kosmo_Level_3.4.worldpack",
+    blurb:"Актуальный крупный пак: 87 комнат, 13 миров. Сцены полиции и «Я могу себя контролировать».",
+    faq:[
+      {q:"Где сцена с Полицией в конце 3.4?", a:"Как только появилось окно «Пак пройден», подожди ~2 секунды — сцена появится."},
+      {q:"Где сцена «Я могу себя контролировать»?", a:"В 3 мире: когда только получил Ассистента, с его помощью иди на начало — там прозвучит фраза."},
+      {q:"Сколько комнат в паке?", a:"Всего <b>87 комнат</b> и <b>13 миров</b>."},
+      {q:"Кто разработчик?", a:"Пак создан командой <b>Team2013</b>."},
+      {q:"Есть ли достижения?", a:"Достижения в 3.4: <b>Отключены</b>."},
+      {q:"Скачать Kosmo Level 3.4", a:"Скачивание: <br><br><a href='https://oracle-ai-pro.github.io/oracle/packs/Kosmo_Level_3.4.worldpack' target='_blank' rel='noopener'>СКАЧАТЬ 3.4</a>"},
+      {q:"за сколько минут можно пройти пак?", a:"Примерно от <b>57 минут</b> до <b>1 часа 20 минут</b>."},
+      {q:"пасхалка", a:"Секрет: в коде пака спрятано имя <b>Мурзик</b>."}
+    ],
+    chips:["Сколько комнат в паке?","Кто разработчик?","Есть ли достижения?","Где сцена с Полицией в конце 3.4?","Где сцена «Я могу себя контролировать»?","Скачать Kosmo Level 3.4"]
   }
-  // later: "2.0": { ... }, "3.4": { ... }
 };
 
 function detectActivePackFromUrl(){
@@ -7247,6 +7409,20 @@ function detectActivePackFromUrl(){
 
 window._faActivePack = null;
 
+
+const FA_SERVICE_CHATS_KEY = "fastAssistant.serviceChatsInList";
+function isServiceChatsInList(){
+  try{ return localStorage.getItem(FA_SERVICE_CHATS_KEY)==="1"; }catch(e){ return false; }
+}
+function setServiceChatsInList(on){
+  try{ localStorage.setItem(FA_SERVICE_CHATS_KEY, on?"1":"0"); }catch(e){}
+  const tgl = document.getElementById("toggle-service-chats");
+  if(tgl){
+    tgl.classList.toggle("on", !!on);
+    tgl.setAttribute("aria-pressed", on?"true":"false");
+  }
+}
+
 function applyActivePackMode(pack){
   window._faActivePack = pack || null;
   const on = !!pack;
@@ -7261,70 +7437,83 @@ function applyActivePackMode(pack){
     if(head) head.removeAttribute("data-pack-label");
     return;
   }
+  // Force Auto agent — no Builder / legacy agents
+  try{
+    state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+    if(typeof updateAgentUI==="function") updateAgentUI();
+    if(typeof lockAgentsDecember==="function") lockAgentsDecember();
+  }catch(e){}
+
+  // Temporary chat by default (unless user enabled service chats in list)
+  try{
+    if(!isServiceChatsInList()){
+      if(typeof startTempChat==="function") startTempChat();
+      else {
+        window._faTempMode = true;
+        try{ if(chat) chat.innerHTML=""; }catch(e){}
+        state.home = true;
+        try{ renderHome(); }catch(e){}
+      }
+    }
+  }catch(e){ console.warn("pack temp chat", e); }
+
   if(nameEl) nameEl.textContent = pack.label;
   if(bar){ bar.hidden = false; bar.style.display = "flex"; }
   if(head) head.setAttribute("data-pack-label", " · " + pack.label);
   if(chips){
-    chips.innerHTML = (pack.chips||[]).map(q=>{
-      const esc = (window.esc ? window.esc(q) : String(q).replace(/"/g,"&quot;"));
-      return `<button type="button" class="pack-chip" data-q="${esc}">${esc}</button>`;
+    const list = (pack.chips && pack.chips.length) ? pack.chips : (pack.faq||[]).map(f=>f.q);
+    chips.innerHTML = list.map(q=>{
+      const safe = String(q).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+      return `<button type="button" class="pack-chip" data-q="${safe}">${safe}</button>`;
     }).join("");
     chips.querySelectorAll(".pack-chip").forEach(btn=>{
       btn.addEventListener("click", ()=>{
         const q = btn.getAttribute("data-q") || btn.textContent;
         try{
-          if(typeof sendUserMessage === "function") sendUserMessage(q);
-          else if(typeof input !== "undefined" && input){
+          if(typeof sendUserMessage==="function") sendUserMessage(q);
+          else if(typeof input!=="undefined" && input){
             input.value = q;
-            if(typeof triggerSend === "function") triggerSend();
+            if(typeof triggerSend==="function") triggerSend();
           }
-        }catch(e){ console.warn(e); }
+        }catch(e){}
       });
     });
   }
-  try{ showAlert("Режим пака: " + pack.label); }catch(e){}
+  try{ showAlert("Пак-режим: " + pack.label + (isServiceChatsInList()?"":" · временный чат")); }catch(e){}
 }
+
 
 function answerActivePack(q){
   const pack = window._faActivePack;
   if(!pack) return null;
   const x = String(q||"").toLowerCase().trim();
-  const has = (...ws)=> ws.some(w=> x.includes(w));
-
-  if(has("разработчик","кто сделал","автор","developer","oleksandr")){
-    return `<b>${pack.label}</b><br><br>Разработчик: <b>${pack.developer}</b>.`;
-  }
-  if(has("баг","багов","стабил","лома","crash","error")){
-    if(pack.bugs){
-      return `<b>${pack.label}</b><br><br><b>Да, багов много</b> — это самая первая версия Kosmo Level. Ожидай сырой геймплей, незакрытые края и странности. Именно поэтому позже вышли 2.x / 3.x.`;
+  if(!x) return null;
+  // exact / includes match on faq
+  const list = pack.faq || [];
+  for(const item of list){
+    const qq = String(item.q||"").toLowerCase();
+    if(x === qq || x.includes(qq) || qq.includes(x)){
+      return `<b>${pack.label}</b><br><br>${item.a}`;
     }
-    return `<b>${pack.label}</b><br><br>По сравнению с 1.0 стабильность выше, но идеальных паков не бывает.`;
   }
-  if(has("комнат","мир","rooms","worlds","сколько")){
-    return `<b>${pack.label}</b><br><br>В паке: <b>${pack.rooms}</b> и <b>${pack.worlds}</b>.`;
-  }
-  if(has("когда","дата","выход","релиз","release")){
-    return `<b>${pack.label}</b><br><br>Дата выхода: <b>${pack.releaseDate||"н/д"}</b>.`;
-  }
-  if(has("достижен","achiev","ачивк")){
+  // soft keywords
+  const has = (...ws)=> ws.some(w=> x.includes(w));
+  if(has("разработчик","кто сделал","автор","developer"))
+    return `<b>${pack.label}</b><br><br>Разработчик: <b>${pack.developer}</b>.`;
+  if(has("комнат","мир","rooms","worlds","сколько"))
+    return `<b>${pack.label}</b><br><br>Контент: <b>${pack.rooms}</b>, <b>${pack.worlds}</b>.`;
+  if(has("достижен","achiev"))
     return `<b>${pack.label}</b><br><br>Достижения: <b>${pack.achievements||"н/д"}</b>.`;
-  }
-  if(has("что нового","нового в","changelog","изменения")){
-    return `<b>${pack.label}</b><br><br>${pack.blurb||"Первая версия — точка отсчёта."}<br><br>Отдельного списка «что нового» нет: не от чего было отличаться.`;
-  }
-  if(has("архив","устарел","поддержк","latest","обнов")){
-    return `<b>${pack.label}</b><br><br>Это <b>архивная</b> линейка. Для актуального опыта смотри <b>Kosmo Level Latest</b>. В Fast Assistant этот режим — справочный: быстрые факты по паку, без блокировок интерфейса.`;
-  }
-  // general about
-  if(has("расскажи","про пак","про 1.0","что это","info","информация")){
-    return `<b>${pack.label}</b><br><br>
-• Разработчик: <b>${pack.developer}</b><br>
-• Дата: <b>${pack.releaseDate||"—"}</b><br>
-• Контент: <b>${pack.rooms}</b>, <b>${pack.worlds}</b><br>
-• Достижения: <b>${pack.achievements||"—"}</b><br>
-• Баги: <b>${pack.bugs?"да, много (первая версия)":"умеренно"}</b><br><br>
-${pack.blurb||""}`;
-  }
+  if(has("когда","дата","релиз","выход"))
+    return `<b>${pack.label}</b><br><br>Дата выхода: <b>${pack.releaseDate||"н/д"}</b>${pack.supportEnd? "<br>Поддержка до: <b>"+pack.supportEnd+"</b>":""}.`;
+  if(has("баг") && pack.bugs)
+    return `<b>${pack.label}</b><br><br><b>Да, багов много</b> — ранняя версия.`;
+  if(has("скачать","download") && pack.download)
+    return `<b>${pack.label}</b><br><br><a href="${pack.download}" target="_blank" rel="noopener">Скачать пак</a>`;
+  if(has("пасхал","мурзик"))
+    return `<b>${pack.label}</b><br><br>Секрет: в коде пака спрятано имя <b>Мурзик</b>.`;
+  if(has("расскажи","про пак","информация","info"))
+    return `<b>${pack.label}</b><br><br>• Разработчик: <b>${pack.developer}</b><br>• Дата: <b>${pack.releaseDate||"—"}</b><br>• ${pack.rooms}, ${pack.worlds}<br>• Достижения: <b>${pack.achievements||"—"}</b><br><br>${pack.blurb||""}`;
   return null;
 }
 
@@ -7339,6 +7528,28 @@ window.addEventListener("load", ()=>{
     if(!window._faActivePack){
       const pack = detectActivePackFromUrl();
       if(pack) applyActivePackMode(pack);
+    }
+  }catch(e){}
+});
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  try{ setServiceChatsInList(isServiceChatsInList()); }catch(e){}
+  const tgl = document.getElementById("toggle-service-chats");
+  if(tgl && !tgl.dataset.wired){
+    tgl.dataset.wired = "1";
+    tgl.addEventListener("click", ()=>{
+      const next = !isServiceChatsInList();
+      setServiceChatsInList(next);
+      try{ showAlert(next?"Чаты из сервисов: в список":"Чаты из сервисов: только временный чат"); }catch(e){}
+    });
+  }
+});
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  try{
+    if(window._faActivePack || detectActivePackFromUrl()){
+      state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+      try{ lockAgentsDecember(); }catch(e){}
     }
   }catch(e){}
 });
