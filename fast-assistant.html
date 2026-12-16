@@ -674,6 +674,48 @@ body[data-theme="dark"].accent-bg-tint .card{
 #agent-btn-auto44:hover{ background:var(--ai); }
 body:not(.enterprise-mode) .agent-list .agent-row:not(.fm-main){ display:none !important; }
 
+
+/* Active pack mode · Worldpack-style chips */
+.pack-active-bar{
+  display:none;
+  flex-direction:column;
+  gap:8px;
+  margin:0 2px 8px;
+}
+body.pack-active-mode .pack-active-bar{ display:flex; }
+.pack-active-head{
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;font-weight:800;color:var(--sub);
+}
+.pack-active-head .pak-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 8px;border-radius:999px;
+  background:color-mix(in srgb, var(--accent-send, #6750A4) 14%, var(--ai));
+  color:var(--text);font-size:10px;font-weight:900;
+  border:1px solid var(--border);
+}
+.pack-chips{
+  display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;
+  padding:2px 2px 6px;scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;
+}
+.pack-chips::-webkit-scrollbar{height:4px}
+.pack-chips::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+.pack-chip{
+  flex:0 0 auto;
+  padding:8px 14px;border-radius:999px;
+  border:1px solid var(--border);
+  background:var(--ai);color:var(--text);
+  font-size:12px;font-weight:700;cursor:pointer;
+  white-space:nowrap;transition:.15s;
+}
+.pack-chip:hover{border-color:var(--text);background:var(--card);transform:translateY(-1px)}
+.pack-chip:active{transform:scale(.98)}
+body.pack-active-mode #ai-head::after{
+  content: attr(data-pack-label);
+  color:var(--sub);font-weight:800;letter-spacing:.3px;
+}
+
 </style>
 </head>
 
@@ -1283,6 +1325,18 @@ body:not(.enterprise-mode) .agent-list .agent-row:not(.fm-main){ display:none !i
  </div>
  <div class="ent-char-row" id="ent-char-row"><span>Символы</span><span class="ent-count" id="ent-char-count">0 / 150</span></div>
  <div class="fm-ent-toast" id="fm-ent-toast">Агент: Авто (по умолчанию) · скрытый режим</div>
+ 
+ <div class="pack-active-bar" id="pack-active-bar" hidden>
+  <div class="pack-active-head">
+   <span class="pak-badge" id="pack-active-badge">
+    <span class="material-symbols-rounded" style="font-size:14px">inventory_2</span>
+    <span id="pack-active-name">Kosmo Level 1.0</span>
+   </span>
+   <span id="pack-active-hint">быстрые вопросы по паку</span>
+  </div>
+  <div class="pack-chips" id="pack-chips" role="list"></div>
+ </div>
+
  <div class="composer-strip" id="composer-strip"></div>
  <div class="fa-limit-banner" id="fa-limit-banner" role="status"></div>
 
@@ -1485,17 +1539,22 @@ const packsData=[
   name:"Kosmo Level 1.0",
   nickname:"Classic Pioneer",
   version:"1.0",
-  developer:"KosmoLevel",
+  developer:"Oleksandr",
   size:"N/A",
-  status:"Safe",
-  rooms:"15 комнат",
+  status:"Archive",
+  rooms:"11 комнат",
   worlds:"3 мира",
+  releaseDate:"21.08.2024",
+  achievements:"Отключены",
   download:"https://sites.google.com/view/kosmo-level",
-  tags:["1.0","классический","первый","kosmolevel"],
-  desc:"Первый легендарный классический выпуск Kosmo Level. Содержит 15 комнат и 3 мира.",
+  tags:["1.0","классический","первый","kosmolevel","архив"],
+  desc:"Самая первая версия Kosmo Level (21.08.2024). 11 комнат и 3 мира. Достижения отключены. Изменений относительно прошлых версий нет — это точка отсчёта. Много ранних багов.",
   qa:{
-   rooms:"15 комнат.",
-   developer:"Разработчик — KosmoLevel."
+   rooms:"11 комнат и 3 мира.",
+   developer:"Разработчик — Oleksandr.",
+   bugs:"Да, багов много: это самая первая версия.",
+   date:"Дата выхода — 21.08.2024.",
+   achievements:"Достижения отключены."
   }
  },
  {
@@ -2963,6 +3022,13 @@ document.addEventListener("DOMContentLoaded", ()=>{
 });
 function localAI(q){
  const x=q.toLowerCase().trim();
+
+ /* active pack (Worldpack-style URL mode) */
+ {
+  const ap = (typeof answerActivePack==="function") ? answerActivePack(q) : null;
+  if(ap) return ap;
+ }
+
  /* auto skill when Fast Model */
  {
   const an = state.agent && state.agent.name;
@@ -7120,6 +7186,161 @@ document.addEventListener("DOMContentLoaded", ()=>{
   if(note) note.textContent = "С января 2027 пропадёт выбор агентов в качестве замены на навыки и коннекторы.";
   const warn = document.querySelector("#agent-enterprise-warn div");
   if(warn) warn.innerHTML = "<b>С января 2027</b> пропадёт выбор агентов — на замену придут <b>навыки</b> и <b>коннекторы</b>.";
+});
+
+/* ===== Active Pack mode (?active_Kosmo_Level_1.0=true) · Worldpack-style ===== */
+const ACTIVE_PACK_REGISTRY = {
+  "1.0": {
+    id: "kosmo-1.0",
+    label: "Kosmo Level 1.0",
+    version: "1.0",
+    developer: "Oleksandr",
+    releaseDate: "21.08.2024",
+    rooms: "11 комнат",
+    worlds: "3 мира",
+    achievements: "Отключены",
+    bugs: true,
+    blurb: "Это самая первая версия Kosmo Level. Изменений, добавлений или удалений относительно прошлых версий нет — точка отсчёта проекта.",
+    chips: [
+      "Кто разработчик?",
+      "Много ли там багов?",
+      "Сколько комнат и миров?",
+      "Когда вышла 1.0?",
+      "Есть ли достижения?",
+      "Что нового в 1.0?",
+      "Это архивная версия?"
+    ]
+  }
+  // later: "2.0": { ... }, "3.4": { ... }
+};
+
+function detectActivePackFromUrl(){
+  try{
+    const q = new URLSearchParams(location.search || "");
+    // active_Kosmo_Level_1.0=true  | active_kosmo_level_1.0=1 | activePack=1.0
+    let ver = null;
+    q.forEach((val, key)=>{
+      const k = String(key);
+      const m = k.match(/^active[_-]?kosmo[_-]?level[_-]?(.+)$/i);
+      if(m && /^(true|1|yes|on)$/i.test(String(val))){
+        ver = m[1].replace(/_/g, ".");
+      }
+    });
+    if(!ver){
+      const ap = q.get("activePack") || q.get("active_pack") || q.get("pack");
+      if(ap) ver = String(ap).replace(/^kosmo[_-]?level[_-]?/i,"");
+    }
+    // hash fallback #active_Kosmo_Level_1.0
+    if(!ver){
+      const h = (location.hash||"").replace(/^#/,"");
+      const hm = h.match(/active[_-]?kosmo[_-]?level[_-]?([\d.]+)/i);
+      if(hm) ver = hm[1];
+    }
+    if(!ver) return null;
+    ver = String(ver).trim();
+    if(ACTIVE_PACK_REGISTRY[ver]) return ACTIVE_PACK_REGISTRY[ver];
+    // soft match 1.0 vs 1
+    if(ACTIVE_PACK_REGISTRY[ver + ".0"]) return ACTIVE_PACK_REGISTRY[ver + ".0"];
+    return null;
+  }catch(e){ return null; }
+}
+
+window._faActivePack = null;
+
+function applyActivePackMode(pack){
+  window._faActivePack = pack || null;
+  const on = !!pack;
+  try{ document.body.classList.toggle("pack-active-mode", on); }catch(e){}
+  const bar = document.getElementById("pack-active-bar");
+  const chips = document.getElementById("pack-chips");
+  const nameEl = document.getElementById("pack-active-name");
+  const head = document.getElementById("ai-head");
+  if(!on){
+    if(bar){ bar.hidden = true; bar.style.display = "none"; }
+    if(chips) chips.innerHTML = "";
+    if(head) head.removeAttribute("data-pack-label");
+    return;
+  }
+  if(nameEl) nameEl.textContent = pack.label;
+  if(bar){ bar.hidden = false; bar.style.display = "flex"; }
+  if(head) head.setAttribute("data-pack-label", " · " + pack.label);
+  if(chips){
+    chips.innerHTML = (pack.chips||[]).map(q=>{
+      const esc = (window.esc ? window.esc(q) : String(q).replace(/"/g,"&quot;"));
+      return `<button type="button" class="pack-chip" data-q="${esc}">${esc}</button>`;
+    }).join("");
+    chips.querySelectorAll(".pack-chip").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const q = btn.getAttribute("data-q") || btn.textContent;
+        try{
+          if(typeof sendUserMessage === "function") sendUserMessage(q);
+          else if(typeof input !== "undefined" && input){
+            input.value = q;
+            if(typeof triggerSend === "function") triggerSend();
+          }
+        }catch(e){ console.warn(e); }
+      });
+    });
+  }
+  try{ showAlert("Режим пака: " + pack.label); }catch(e){}
+}
+
+function answerActivePack(q){
+  const pack = window._faActivePack;
+  if(!pack) return null;
+  const x = String(q||"").toLowerCase().trim();
+  const has = (...ws)=> ws.some(w=> x.includes(w));
+
+  if(has("разработчик","кто сделал","автор","developer","oleksandr")){
+    return `<b>${pack.label}</b><br><br>Разработчик: <b>${pack.developer}</b>.`;
+  }
+  if(has("баг","багов","стабил","лома","crash","error")){
+    if(pack.bugs){
+      return `<b>${pack.label}</b><br><br><b>Да, багов много</b> — это самая первая версия Kosmo Level. Ожидай сырой геймплей, незакрытые края и странности. Именно поэтому позже вышли 2.x / 3.x.`;
+    }
+    return `<b>${pack.label}</b><br><br>По сравнению с 1.0 стабильность выше, но идеальных паков не бывает.`;
+  }
+  if(has("комнат","мир","rooms","worlds","сколько")){
+    return `<b>${pack.label}</b><br><br>В паке: <b>${pack.rooms}</b> и <b>${pack.worlds}</b>.`;
+  }
+  if(has("когда","дата","выход","релиз","release")){
+    return `<b>${pack.label}</b><br><br>Дата выхода: <b>${pack.releaseDate||"н/д"}</b>.`;
+  }
+  if(has("достижен","achiev","ачивк")){
+    return `<b>${pack.label}</b><br><br>Достижения: <b>${pack.achievements||"н/д"}</b>.`;
+  }
+  if(has("что нового","нового в","changelog","изменения")){
+    return `<b>${pack.label}</b><br><br>${pack.blurb||"Первая версия — точка отсчёта."}<br><br>Отдельного списка «что нового» нет: не от чего было отличаться.`;
+  }
+  if(has("архив","устарел","поддержк","latest","обнов")){
+    return `<b>${pack.label}</b><br><br>Это <b>архивная</b> линейка. Для актуального опыта смотри <b>Kosmo Level Latest</b>. В Fast Assistant этот режим — справочный: быстрые факты по паку, без блокировок интерфейса.`;
+  }
+  // general about
+  if(has("расскажи","про пак","про 1.0","что это","info","информация")){
+    return `<b>${pack.label}</b><br><br>
+• Разработчик: <b>${pack.developer}</b><br>
+• Дата: <b>${pack.releaseDate||"—"}</b><br>
+• Контент: <b>${pack.rooms}</b>, <b>${pack.worlds}</b><br>
+• Достижения: <b>${pack.achievements||"—"}</b><br>
+• Баги: <b>${pack.bugs?"да, много (первая версия)":"умеренно"}</b><br><br>
+${pack.blurb||""}`;
+  }
+  return null;
+}
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  try{
+    const pack = detectActivePackFromUrl();
+    if(pack) applyActivePackMode(pack);
+  }catch(e){ console.warn("active pack", e); }
+});
+window.addEventListener("load", ()=>{
+  try{
+    if(!window._faActivePack){
+      const pack = detectActivePackFromUrl();
+      if(pack) applyActivePackMode(pack);
+    }
+  }catch(e){}
 });
 
 window.FastAssistant={
