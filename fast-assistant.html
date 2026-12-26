@@ -722,6 +722,175 @@ body:not(.enterprise-mode) #plus-agent{display:none!important}
 body.pack-active-mode .agent-home .agent-hero--builder,
 body.pack-active-mode [data-agent="Builder"]{display:none!important}
 
+
+.chat-repair-toast{
+  display:none;
+  margin:0 2px 8px;
+  padding:10px 12px;
+  border-radius:14px;
+  border:1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  background:color-mix(in srgb, var(--warning) 12%, var(--ai));
+  color:var(--text);
+  font-size:12px;
+  line-height:1.45;
+  animation:up .25s ease;
+}
+.chat-repair-toast.show{display:block}
+.chat-repair-toast b{font-weight:900}
+.chat-repair-toast .crt-actions{
+  display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;
+}
+.chat-repair-toast .crt-btn{
+  flex:1;min-width:110px;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--border);background:var(--card);
+  color:var(--text);font-weight:800;font-size:11px;cursor:pointer;
+}
+.chat-repair-toast .crt-btn.primary{
+  background:var(--text);color:var(--card);border-color:var(--text);
+}
+.chat-repair-toast .crt-btn:disabled{opacity:.55;cursor:wait}
+.chat-repair-toast .crt-progress{
+  display:none;margin-top:8px;font-size:11px;color:var(--sub);font-weight:700;
+}
+.chat-repair-toast.working .crt-progress{display:block}
+.chat-repair-toast.working .crt-actions{opacity:.7;pointer-events:none}
+
+
+/* Model + priority select (header) */
+.model-select-wrap{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  z-index:60;max-width:min(260px,calc(100% - 120px));
+}
+.model-select-btn{
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  width:100%;padding:6px 10px;border:0;border-radius:10px;
+  background:transparent;color:var(--sub);font-size:11px;font-weight:800;
+  letter-spacing:.2px;cursor:pointer;white-space:nowrap;
+}
+.model-select-btn:hover{color:var(--text);background:color-mix(in srgb,var(--ai) 70%, transparent)}
+.model-select-btn .ms-chevron{font-size:16px;opacity:.7;transition:transform .2s}
+.model-select-wrap.open .ms-chevron{transform:rotate(180deg)}
+.model-select-dd{
+  display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  width:min(300px,calc(100vw - 24px));padding:8px;
+  border:1px solid var(--border);border-radius:16px;background:var(--card);
+  box-shadow:0 16px 40px var(--shadow);z-index:80;
+}
+.model-select-wrap.open .model-select-dd{display:block;animation:up .2s ease}
+.ms-section{font-size:10px;font-weight:800;color:var(--sub);letter-spacing:.6px;text-transform:uppercase;padding:6px 10px 4px}
+.ms-item{
+  display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;
+  padding:10px 10px;border:0;border-radius:12px;background:transparent;
+  color:var(--text);cursor:pointer;font-size:12px;font-weight:700;line-height:1.35;
+}
+.ms-item:hover{background:var(--ai)}
+.ms-item.active{background:color-mix(in srgb, var(--accent-send, var(--text)) 10%, var(--ai))}
+.ms-item .ms-check{margin-left:auto;font-size:16px;color:var(--success);flex-shrink:0}
+.ms-item small{display:block;font-weight:600;color:var(--sub);font-size:10px;margin-top:2px}
+.ms-divider{height:1px;background:var(--border);margin:6px 4px}
+.home-hello{
+  width:100%;padding:48px 16px 24px;text-align:center;animation:up .3s ease;
+  color:var(--text);font-size:22px;font-weight:800;letter-spacing:-.2px;line-height:1.35;
+}
+/* Tools modal */
+.tools-modal-ov{
+  display:none;position:fixed;inset:0;z-index:11000;
+  background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:16px;
+}
+.tools-modal-ov.open{display:flex}
+.tools-modal{
+  width:100%;max-width:360px;border-radius:18px;background:var(--card);color:var(--text);
+  border:1px solid var(--border);box-shadow:0 20px 50px var(--shadow);padding:16px;max-height:80vh;overflow:auto;
+}
+.tools-modal h3{margin:0 0 12px;font-size:15px;font-weight:900}
+.tools-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:12px;border-radius:12px;
+  border:1px solid var(--border);background:var(--ai);color:var(--text);cursor:pointer;
+  font-weight:800;font-size:13px;text-align:left;margin-bottom:8px;
+}
+.tools-item:hover{border-color:var(--text);background:var(--card)}
+.tools-item .material-symbols-rounded{font-size:22px}
+.tools-item small{display:block;font-weight:600;color:var(--sub);font-size:11px;margin-top:2px}
+/* Core Node member stub */
+.cn-member-modal-ov{display:none;position:fixed;inset:0;z-index:11050;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:16px}
+.cn-member-modal-ov.open{display:flex}
+.cn-member-modal{width:100%;max-width:340px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 20px 50px var(--shadow)}
+.cn-member-modal h3{margin:0 0 8px;font-size:15px;font-weight:900}
+.cn-member-modal p{margin:0 0 14px;font-size:13px;color:var(--sub);line-height:1.45}
+.cn-member-modal .ok{width:100%;padding:10px;border:0;border-radius:12px;background:var(--text);color:var(--card);font-weight:800;cursor:pointer}
+/* Reader FA dock */
+.reader-fa-dock{
+  display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:20;
+  padding:10px;border-radius:16px;border:1px solid var(--border);
+  background:var(--glass, var(--card));backdrop-filter:blur(12px);
+  box-shadow:0 12px 30px var(--shadow);
+}
+#reader-panel.open .reader-fa-dock{display:block}
+.reader-fa-row{display:flex;gap:8px;align-items:flex-end}
+.reader-fa-row textarea{
+  flex:1;min-height:40px;max-height:100px;resize:none;border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px;background:var(--ai);color:var(--text);outline:0;font-size:14px;
+}
+.reader-fa-send{
+  width:40px;height:40px;border-radius:50%;border:0;background:var(--accent-send, var(--text));
+  color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+}
+body[data-theme="dark"] .reader-fa-send{color:#000}
+.reader-fa-answer{
+  display:none;margin-bottom:8px;padding:10px 12px;border-radius:12px;background:var(--ai);
+  border:1px solid var(--border);font-size:13px;line-height:1.45;max-height:160px;overflow:auto;
+}
+.reader-fa-answer.show{display:block}
+#ai-head{display:none!important}
+body.enterprise-mode .model-select-btn::after{content:" · ENT";color:#007aff;font-weight:900}
+
+
+.ms-item .ms-check{display:none!important;margin-left:auto;font-size:16px;color:var(--success);flex-shrink:0}
+.ms-item.active .ms-check{display:inline-flex!important}
+@media (max-width:720px){
+  .input-wrapper.centered{
+    position:relative!important;
+    left:auto!important;top:auto!important;
+    transform:none!important;
+    width:100%!important;max-width:100%!important;
+    margin:10px auto 0!important;
+  }
+  #input-wrapper{
+    position:relative!important;
+    margin-top:auto;
+  }
+  .card, .card.card-normal, #main-card{
+    display:flex;flex-direction:column;
+  }
+  #chat{flex:1;min-height:0}
+  .home-hello{padding-top:24px;font-size:20px}
+}
+
+
+body.limit-tier-100 #stream-btn,
+body.limit-hard-100 #stream-btn{
+  opacity:.3!important;pointer-events:none!important;filter:grayscale(.5);
+}
+body.limit-tier-100 #plus-menu .plus-item,
+body.limit-hard-100 #plus-menu .plus-item{display:none!important}
+body.limit-tier-100 #plus-menu .plus-divider,
+body.limit-hard-100 #plus-menu .plus-divider{display:none!important}
+.plus-limit-msg{
+  display:none;padding:12px 14px;font-size:12px;font-weight:700;line-height:1.45;
+  color:var(--text);cursor:pointer;border-radius:12px;
+  background:color-mix(in srgb, var(--warning) 12%, var(--ai));
+  border:1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+}
+.plus-limit-msg:hover{filter:brightness(1.05)}
+body.limit-tier-100 #plus-menu .plus-limit-msg,
+body.limit-hard-100 #plus-menu .plus-limit-msg{display:block}
+body.limit-tier-100 #tool-reader,
+body.limit-hard-100 #tool-reader{opacity:.45;pointer-events:none}
+body.limit-tier-100 .reader-fa-dock,
+body.limit-hard-100 .reader-fa-dock{opacity:.45;pointer-events:none}
+body.limit-tier-100 #fa-open-reader,
+body.limit-hard-100 #fa-open-reader{opacity:.45;pointer-events:none}
+
 </style>
 </head>
 
@@ -1014,7 +1183,77 @@ body.pack-active-mode [data-agent="Builder"]{display:none!important}
  <span id="core-status-text">CORE NODE: OFFLINE</span>
 </div>
 
-<div id="ai-head">FAST MODEL 4.4 · LOCAL <span class="material-symbols-rounded model-lock" style="font-size:14px">lock</span></div>
+<div id="ai-head" style="display:none">FAST MODEL 4.4</div>
+<div class="model-select-wrap" id="model-select-wrap">
+  <button type="button" class="model-select-btn" id="model-select-btn" aria-haspopup="listbox" aria-expanded="false">
+    <span id="model-select-label">Fast Model 4.4</span>
+    <span class="material-symbols-rounded ms-chevron">expand_more</span>
+  </button>
+  <div class="model-select-dd" id="model-select-dd" role="listbox">
+    <div class="ms-section">Модель</div>
+    <button type="button" class="ms-item" data-model="auto">
+      <span class="material-symbols-rounded">auto_awesome</span>
+      <span>Автоматически выбирать модель<small>Экономит · рекомендуем · сейчас = 4.4</small></span>
+      <span class="material-symbols-rounded ms-check" data-check="auto" hidden>check</span>
+    </button>
+    <button type="button" class="ms-item active" data-model="fm44">
+      <span class="material-symbols-rounded">bolt</span>
+      <span>Fast Model 4.4<small>По умолчанию</small></span>
+      <span class="material-symbols-rounded ms-check" data-check="fm44">check</span>
+    </button>
+    <button type="button" class="ms-item" data-model="core262">
+      <span class="material-symbols-rounded">hub</span>
+      <span>Core Node 2.6.2<small>Нужен участник Core Node</small></span>
+      <span class="material-symbols-rounded ms-check" data-check="core262" hidden>check</span>
+    </button>
+    <div class="ms-divider"></div>
+    <div class="ms-section">Приоритет ответов</div>
+    <button type="button" class="ms-item" data-prio="low">
+      <span class="material-symbols-rounded">south</span>
+      <span>Низкий<small>Basic · часть возможностей ограничена</small></span>
+      <span class="material-symbols-rounded ms-check" data-check-prio="low" hidden>check</span>
+    </button>
+    <button type="button" class="ms-item" data-prio="medium">
+      <span class="material-symbols-rounded">horizontal_rule</span>
+      <span>Средний<small>All around help</small></span>
+      <span class="material-symbols-rounded ms-check" data-check-prio="medium">check</span>
+    </button>
+    <button type="button" class="ms-item" data-prio="high">
+      <span class="material-symbols-rounded">north</span>
+      <span>Высокий<small>Ultra functions</small></span>
+      <span class="material-symbols-rounded ms-check" data-check-prio="high" hidden>check</span>
+    </button>
+  </div>
+</div>
+<div class="cn-member-modal-ov" id="cn-member-modal">
+  <div class="cn-member-modal">
+    <h3>Core Node 2.6.2</h3>
+    <p>Чтобы пользоваться этой моделью, нужно быть <b>участником Core Node</b>. Пока это заглушка — полноценное подключение появится позже.</p>
+    <button type="button" class="ok" id="cn-member-ok">Понятно</button>
+  </div>
+</div>
+
+<div class="reader-fa-dock" id="reader-fa-dock">
+  <div class="reader-fa-answer" id="reader-fa-answer"></div>
+  <div class="reader-fa-row">
+    <textarea id="reader-fa-input" rows="1" placeholder="Спросить Fast Assistant…"></textarea>
+    <button type="button" class="reader-fa-send" id="reader-fa-send" title="Отправить">
+      <span class="material-symbols-rounded">arrow_upward</span>
+    </button>
+  </div>
+</div>
+
+<div class="tools-modal-ov" id="tools-modal">
+  <div class="tools-modal">
+    <h3>Выбрать инструмент</h3>
+    <button type="button" class="tools-item" id="tool-reader">
+      <span class="material-symbols-rounded">menu_book</span>
+      <span>Reader<small>Истории и тексты · ответы FA во всплывающем окне</small></span>
+    </button>
+    <button type="button" class="set-btn" id="tools-modal-close" style="width:100%;margin-top:4px">Закрыть</button>
+  </div>
+</div>
+
 
 <div class="fa-pack-restrict-banner" id="fa-pack-restrict-banner" role="status">
  <div class="fa-pack-notice">
@@ -1273,7 +1512,7 @@ body.pack-active-mode [data-agent="Builder"]{display:none!important}
  <span>Авто ОК</span>
 </button>
 
-<div class="input-wrapper centered" id="input-wrapper">
+<div class="input-wrapper" id="input-wrapper">
  <div class="limit-100-overlay" id="limit-100-overlay" aria-live="polite">
   <div class="lim100-pct">100%</div>
   <div class="lim100-title">Лимит исчерпан</div>
@@ -1287,40 +1526,18 @@ body.pack-active-mode [data-agent="Builder"]{display:none!important}
  </div>
 
  <div id="plus-menu" role="menu">
-  <button type="button" class="plus-item think-deeper-row" id="plus-think-deeper" role="menuitem">
-   <span class="material-symbols-rounded">psychology</span>
-   Think Deeper
-   <span class="plus-cost">+35%</span>
+  <button type="button" class="plus-limit-msg" id="plus-limit-msg">
+    Некоторые функции недоступны до <span id="plus-limit-until">--:--</span>, подробнее узнайте в появившемся окне или на вкладке лимиты
   </button>
   <button type="button" class="plus-item" id="plus-attach">
    <span class="material-symbols-rounded">attach_file</span>
-   Прикрепить Файл
-   <span class="plus-cost">(5% нагрузки)</span>
+   Прикрепить файл
   </button>
   <div class="plus-divider"></div>
-  <button type="button" class="plus-item" id="plus-agent">
-   <span class="material-symbols-rounded">smart_toy</span>
-   Выбрать Агента
+  <button type="button" class="plus-item" id="plus-tools">
+   <span class="material-symbols-rounded">construction</span>
+   Выбрать инструмент
   </button>
-  <button type="button" class="plus-item" id="plus-priority">
-   <span class="material-symbols-rounded">speed</span>
-   Приоритет ответов
-   <span class="plus-chevron material-symbols-rounded">chevron_right</span>
-  </button>
-  <div class="plus-prio-sub" id="plus-prio-sub" hidden>
-   <button type="button" class="plus-item priority-opt" data-prio="low">
-    <span class="material-symbols-rounded">south</span>
-    Низкий <small class="plus-sub">basic</small>
-   </button>
-   <button type="button" class="plus-item priority-opt" data-prio="medium">
-    <span class="material-symbols-rounded">horizontal_rule</span>
-    Средний <small class="plus-sub">all around help</small>
-   </button>
-   <button type="button" class="plus-item priority-opt" data-prio="high">
-    <span class="material-symbols-rounded">north</span>
-    Высокий <small class="plus-sub">ultra</small>
-   </button>
-  </div>
  </div>
 
  <input type="file" id="fa-file-input" accept="image/*,.pdf,.txt,.json,.md,.csv,.zip,.doc,.docx" hidden>
@@ -1356,6 +1573,17 @@ body.pack-active-mode [data-agent="Builder"]{display:none!important}
  </div>
 
  <div class="composer-strip" id="composer-strip"></div>
+ 
+ <div class="chat-repair-toast" id="chat-repair-toast" role="status" aria-live="polite">
+  <b>Чат неисправен</b> — старый формат баблов. Рекомендуем исправить, чтобы после глобальных обновлений переписка не потерялась.
+  <div class="crt-actions">
+   <button type="button" class="crt-btn primary" id="chat-repair-fix">Исправить</button>
+   <button type="button" class="crt-btn" id="chat-repair-junk">Удалить куки и мусор (баги)</button>
+   <button type="button" class="crt-btn" id="chat-repair-dismiss">Позже</button>
+  </div>
+  <div class="crt-progress" id="chat-repair-progress">Идёт исправление… не закрывайте вкладку</div>
+ </div>
+
  <div class="fa-limit-banner" id="fa-limit-banner" role="status"></div>
 
  <div class="input-area" id="input-area">
@@ -1861,6 +2089,17 @@ function scroll(){
 }
 function saveChat(){
  try{
+  const id=typeof getCurrentChatId==="function"?getCurrentChatId():null;
+  if(id){
+    const map=loadFaChats();
+    if(map[id]){
+      map[id].formatVer = FA_CHAT_FORMAT_VER;
+      /* html set below or existing logic */
+    }
+  }
+ }catch(e){}
+
+ try{
   localStorage.setItem("fastAssistant.chat",chat.innerHTML);
  }catch{}
  try{
@@ -1917,8 +2156,18 @@ function clearHome(){
  chat.querySelectorAll(".agent-home").forEach(x=>x.remove());
  chat.querySelectorAll("#default-home").forEach(x=>x.remove());
 }
+function isMobileLayout(){
+  try{
+    return window.matchMedia && window.matchMedia("(max-width:720px)").matches;
+  }catch(e){ return window.innerWidth <= 720; }
+}
 function setInputCentered(v){
- inputWrap.classList.toggle("centered",v);
+  // phones: always bottom, never center
+  if(isMobileLayout()){
+    try{ inputWrap.classList.remove("centered"); }catch(e){}
+    return;
+  }
+  try{ inputWrap.classList.toggle("centered", !!v); }catch(e){}
 }
 function renderHome(){
  clearHome();
@@ -4640,6 +4889,7 @@ function openFaChat(id, opts){
  closeSidebar();
  renderFaChatsList();
  if(!opts.silent) showAlert("Чат: "+(map[id].title||""));
+ try{ checkCurrentChatRepair(); }catch(e){}
 }
 function newFaChat(){
  try{
@@ -7553,6 +7803,650 @@ document.addEventListener("DOMContentLoaded", ()=>{
     }
   }catch(e){}
 });
+
+/* ===== Legacy chat bubble repair ===== */
+const FA_CHAT_FORMAT_VER = 2;
+function isLegacyChatHtml(html){
+  if(!html || !String(html).trim()) return false;
+  const h = String(html);
+  // no bubbles — empty / home only
+  if(!/class=["'][^"']*bubble/.test(h) && !/class=bubble/.test(h)) return false;
+  // modern AI bubbles have ai-body + ai-actions
+  const hasBubble = /bubble\s+(user|ai)|bubble\.(user|ai)|class="bubble/.test(h);
+  if(!hasBubble) return false;
+  const aiBubbles = (h.match(/class="[^"]*bubble[^"]*ai/g) || h.match(/bubble ai/g) || []).length;
+  const hasAiBody = /class="[^"]*ai-body/.test(h) || /class='[^']*ai-body/.test(h);
+  const hasAiActions = /class="[^"]*ai-actions/.test(h);
+  const hasTextContent = /class="[^"]*text-content/.test(h);
+  // old: raw bubble without ai-body / text-content
+  if(aiBubbles > 0 && !hasAiBody) return true;
+  if(/class="[^"]*bubble user/.test(h) && !hasTextContent && !/msg-actions/.test(h)) return true;
+  // very old inline-only messages
+  if(/<div[^>]*style=["'][^"']*background/.test(h) && /bubble/.test(h) && !hasAiBody) return true;
+  // marked intentionally
+  if(/data-fa-legacy=["']1["']/.test(h)) return true;
+  // format version missing on stored meta handled elsewhere
+  return false;
+}
+function chatNeedsRepair(html, meta){
+  if(meta && meta.formatVer >= FA_CHAT_FORMAT_VER) return false;
+  return isLegacyChatHtml(html);
+}
+function hideChatRepairToast(){
+  const el = document.getElementById("chat-repair-toast");
+  if(!el) return;
+  el.classList.remove("show","working");
+  const fix = document.getElementById("chat-repair-fix");
+  if(fix) fix.disabled = false;
+}
+function showChatRepairToast(){
+  const el = document.getElementById("chat-repair-toast");
+  if(!el) return;
+  el.classList.add("show");
+  el.classList.remove("working");
+}
+function extractLegacyMessages(root){
+  const msgs = [];
+  const nodes = root.querySelectorAll(".bubble, .message, .msg, [data-role]");
+  if(nodes.length){
+    nodes.forEach(n=>{
+      const cls = (n.className||"").toString();
+      const role = n.getAttribute("data-role") || (/\buser\b/.test(cls) ? "user" : (/\bai\b|\bassistant\b|\bbot\b/.test(cls) ? "ai" : null));
+      if(!role) return;
+      let text = "";
+      const body = n.querySelector(".ai-body, .text-content, .content, .msg-text");
+      if(body){
+        text = role==="user" ? (body.textContent||"") : (body.innerHTML||body.textContent||"");
+      } else {
+        // clone without action bars
+        const c = n.cloneNode(true);
+        c.querySelectorAll(".msg-actions,.ai-actions,.ai-meta-foot,.typing").forEach(x=>x.remove());
+        text = role==="user" ? (c.textContent||"").trim() : (c.innerHTML||"").trim();
+      }
+      text = String(text||"").trim();
+      if(text) msgs.push({role, text});
+    });
+  }
+  return msgs;
+}
+function rebuildChatFromMessages(msgs){
+  const wrap = document.createElement("div");
+  msgs.forEach(m=>{
+    if(m.role==="user"){
+      const b=document.createElement("div");
+      b.className="bubble user";
+      b.setAttribute("data-fa-fmt", String(FA_CHAT_FORMAT_VER));
+      const c=document.createElement("span");
+      c.className="text-content";
+      c.textContent=m.text.replace(/<[^>]+>/g,"");
+      const a=document.createElement("div");
+      a.className="msg-actions";
+      a.innerHTML='<button type="button" class="msg-act-btn" title="Копировать"><span class="material-symbols-rounded">content_copy</span></button>';
+      a.querySelector("button").onclick=()=>{ try{ copyText(c.textContent); }catch(e){} };
+      b.append(c,a);
+      wrap.appendChild(b);
+    } else {
+      const b=document.createElement("div");
+      b.className="bubble ai";
+      b.setAttribute("data-fa-fmt", String(FA_CHAT_FORMAT_VER));
+      const body=document.createElement("div");
+      body.className="ai-body";
+      body.innerHTML=m.text;
+      b.appendChild(body);
+      const bar=document.createElement("div");
+      bar.className="ai-actions";
+      bar.innerHTML=`
+        <button type="button" data-act="copy" title="Копировать"><span class="material-symbols-rounded">content_copy</span></button>
+        <button type="button" data-act="retry" title="Повторить"><span class="material-symbols-rounded">refresh</span></button>
+      `;
+      b.appendChild(bar);
+      const foot=document.createElement("div");
+      foot.className="ai-meta-foot";
+      foot.innerHTML="<small>FA — это ИИ. Он может ошибаться, проверяйте информацию!</small>";
+      b.appendChild(foot);
+      wrap.appendChild(b);
+    }
+  });
+  return wrap.innerHTML;
+}
+async function repairCurrentChat(){
+  const toast = document.getElementById("chat-repair-toast");
+  const prog = document.getElementById("chat-repair-progress");
+  const fixBtn = document.getElementById("chat-repair-fix");
+  if(toast) toast.classList.add("working");
+  if(fixBtn) fixBtn.disabled = true;
+  const steps = [
+    "Читаю старые сообщения…",
+    "Собираю новый формат баблов…",
+    "Создаю исправленную копию…",
+    "Удаляю неисправный чат…",
+    "Почти готово…"
+  ];
+  let si=0;
+  const tick=()=>{ if(prog) prog.textContent = steps[Math.min(si, steps.length-1)]; si++; };
+  tick();
+  await new Promise(r=>setTimeout(r, 700));
+  try{
+    const id = typeof getCurrentChatId==="function" ? getCurrentChatId() : null;
+    const map = typeof loadFaChats==="function" ? loadFaChats() : {};
+    const old = id && map[id] ? map[id] : null;
+    const root = document.createElement("div");
+    root.innerHTML = (chat && chat.innerHTML) || (old && old.html) || "";
+    tick();
+    await new Promise(r=>setTimeout(r, 900));
+    let msgs = extractLegacyMessages(root);
+    // fallback: strip home
+    if(!msgs.length){
+      root.querySelectorAll(".agent-home,.typing").forEach(n=>n.remove());
+      msgs = extractLegacyMessages(root);
+    }
+    tick();
+    await new Promise(r=>setTimeout(r, 900));
+    const newHtml = rebuildChatFromMessages(msgs);
+    const newId = "fa_"+Date.now().toString(36);
+    const title = (old && old.title ? old.title : "Чат") + " · исправлен";
+    map[newId] = {
+      title,
+      html: newHtml,
+      updated: Date.now(),
+      formatVer: FA_CHAT_FORMAT_VER,
+      repairedFrom: id || null
+    };
+    if(id && map[id]) delete map[id];
+    tick();
+    await new Promise(r=>setTimeout(r, 800));
+    if(typeof saveFaChats==="function") saveFaChats(map);
+    if(typeof setCurrentChatId==="function") setCurrentChatId(newId);
+    if(chat){
+      chat.innerHTML = newHtml;
+      try{ localStorage.setItem("fastAssistant.chat", newHtml); }catch(e){}
+    }
+    state.home = !chat.querySelector(".bubble");
+    if(state.home){ try{ renderHome(); }catch(e){} }
+    else setInputCentered(false);
+    try{ renderFaChatsList(); }catch(e){}
+    tick();
+    await new Promise(r=>setTimeout(r, 500));
+    hideChatRepairToast();
+    try{ showAlert("Чат исправлен · создана новая копия"); }catch(e){}
+  }catch(e){
+    console.error(e);
+    if(prog) prog.textContent = "Ошибка исправления. Попробуйте «Удалить куки и мусор».";
+    if(fixBtn) fixBtn.disabled = false;
+    if(toast) toast.classList.remove("working");
+  }
+}
+function purgeBubbleJunkOnly(){
+  // Does NOT delete chats — only strips obsolete nodes / legacy markers inside current + stored html lightly
+  try{
+    const map = loadFaChats();
+    Object.keys(map).forEach(id=>{
+      const html = map[id].html || "";
+      if(!html) return;
+      const d = document.createElement("div");
+      d.innerHTML = html;
+      d.querySelectorAll(".typing,[data-fa-legacy],.legacy-bubble,.old-bubble").forEach(n=>n.remove());
+      // unwrap naked text bubbles lacking structure will be left for full repair
+      map[id].html = d.innerHTML;
+      map[id].updated = Date.now();
+    });
+    saveFaChats(map);
+    // current view
+    if(chat){
+      chat.querySelectorAll(".typing").forEach(n=>n.remove());
+      try{ localStorage.setItem("fastAssistant.chat", chat.innerHTML); }catch(e){}
+    }
+    try{ showAlert("Мусор баблов очищен · чаты на месте"); }catch(e){}
+    // re-check current
+    try{
+      const id = getCurrentChatId();
+      const cur = id && map[id];
+      if(cur && chatNeedsRepair(cur.html, cur)) showChatRepairToast();
+      else hideChatRepairToast();
+    }catch(e){}
+  }catch(e){
+    console.error(e);
+    try{ showAlert("Не удалось очистить мусор"); }catch(err){}
+  }
+}
+function checkCurrentChatRepair(){
+  try{
+    const id = typeof getCurrentChatId==="function" ? getCurrentChatId() : null;
+    const map = typeof loadFaChats==="function" ? loadFaChats() : {};
+    const meta = id && map[id] ? map[id] : null;
+    const html = (chat && chat.innerHTML) || (meta && meta.html) || "";
+    if(chatNeedsRepair(html, meta)) showChatRepairToast();
+    else hideChatRepairToast();
+  }catch(e){ hideChatRepairToast(); }
+}
+document.addEventListener("DOMContentLoaded", ()=>{
+  document.getElementById("chat-repair-fix")?.addEventListener("click", ()=> repairCurrentChat());
+  document.getElementById("chat-repair-junk")?.addEventListener("click", ()=> purgeBubbleJunkOnly());
+  document.getElementById("chat-repair-dismiss")?.addEventListener("click", ()=> hideChatRepairToast());
+});
+
+/* ===== Model select + priority in header · simplified + · swipe · reader FA ===== */
+const FA_MODEL_KEY = "fastAssistant.modelChoice";
+function getModelChoice(){
+  try{ return localStorage.getItem(FA_MODEL_KEY) || "fm44"; }catch(e){ return "fm44"; }
+}
+function setModelChoice(v){
+  try{ localStorage.setItem(FA_MODEL_KEY, v); }catch(e){}
+  syncModelSelectUI();
+}
+function modelLabel(v){
+  if(v==="auto") return "Авто";
+  if(v==="core262") return "Core Node 2.6.2";
+  return "Fast Model 4.4";
+}
+function syncModelSelectUI(){
+  const v = getModelChoice();
+  const lab = document.getElementById("model-select-label");
+  if(lab) lab.textContent = modelLabel(v);
+  // model checks: only selected row
+  document.querySelectorAll("#model-select-dd [data-model]").forEach(b=>{
+    const on = b.getAttribute("data-model")===v;
+    b.classList.toggle("active", on);
+    b.querySelectorAll(".ms-check").forEach(c=>{
+      c.hidden = !on;
+      c.style.display = on ? "" : "none";
+    });
+  });
+  let p = "medium";
+  try{ if(typeof getReplyPriority==="function") p = getReplyPriority(); }catch(e){}
+  // priority checks: only selected priority (never show model checks here)
+  document.querySelectorAll("#model-select-dd [data-prio]").forEach(b=>{
+    const on = b.getAttribute("data-prio")===p;
+    b.classList.toggle("active", on);
+    b.querySelectorAll(".ms-check").forEach(c=>{
+      c.hidden = !on;
+      c.style.display = on ? "" : "none";
+    });
+  });
+  try{
+    if(v==="fm44" || v==="auto"){
+      state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+      if(typeof updateAgentUI==="function") updateAgentUI();
+    }
+  }catch(e){}
+}
+function openModelSelect(open){
+  const wrap = document.getElementById("model-select-wrap");
+  const btn = document.getElementById("model-select-btn");
+  if(!wrap) return;
+  const on = open===undefined ? !wrap.classList.contains("open") : !!open;
+  wrap.classList.toggle("open", on);
+  if(btn) btn.setAttribute("aria-expanded", on?"true":"false");
+  if(on) syncModelSelectUI();
+}
+function openToolsModal(on){
+  document.getElementById("tools-modal")?.classList.toggle("open", !!on);
+}
+function openCnMemberModal(on){
+  document.getElementById("cn-member-modal")?.classList.toggle("open", !!on);
+}
+
+(function wireModelSelect(){
+  function boot(){
+    syncModelSelectUI();
+    const btn = document.getElementById("model-select-btn");
+    const wrap = document.getElementById("model-select-wrap");
+    if(btn && !btn.dataset.wired){
+      btn.dataset.wired="1";
+      btn.addEventListener("click", (e)=>{ e.stopPropagation(); openModelSelect(); });
+    }
+    document.getElementById("model-select-dd")?.querySelectorAll("[data-model]").forEach(b=>{
+      if(b.dataset.wired) return;
+      b.dataset.wired="1";
+      b.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        const m = b.getAttribute("data-model");
+        if(m==="core262"){
+          openModelSelect(false);
+          openCnMemberModal(true);
+          return;
+        }
+        setModelChoice(m);
+        openModelSelect(false);
+        try{ showAlert("Модель: "+modelLabel(m)); }catch(err){}
+      });
+    });
+    document.getElementById("model-select-dd")?.querySelectorAll("[data-prio]").forEach(b=>{
+      if(b.dataset.wired) return;
+      b.dataset.wired="1";
+      b.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        const p = b.getAttribute("data-prio");
+        try{ if(typeof setReplyPriority==="function") setReplyPriority(p); }catch(err){}
+        syncModelSelectUI();
+        openModelSelect(false);
+        const names={low:"Низкий",medium:"Средний",high:"Высокий"};
+        try{ showAlert("Приоритет: "+(names[p]||p)); }catch(err){}
+      });
+    });
+    document.getElementById("cn-member-ok")?.addEventListener("click", ()=> openCnMemberModal(false));
+    document.getElementById("cn-member-modal")?.addEventListener("click", (e)=>{
+      if(e.target.id==="cn-member-modal") openCnMemberModal(false);
+    });
+    document.addEventListener("click", (e)=>{
+      if(!e.target.closest("#model-select-wrap")) openModelSelect(false);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", boot);
+  window.addEventListener("load", boot);
+})();
+
+/* Plus: attach + tools only */
+(function wirePlusTools(){
+  function boot(){
+    const tools = document.getElementById("plus-tools");
+    if(tools && !tools.dataset.wired){
+      tools.dataset.wired="1";
+      tools.addEventListener("click", (e)=>{
+        e.stopPropagation();
+        try{ closePlusMenu(); }catch(err){}
+        openToolsModal(true);
+      });
+    }
+    document.getElementById("tools-modal-close")?.addEventListener("click", ()=> openToolsModal(false));
+    document.getElementById("tools-modal")?.addEventListener("click", (e)=>{
+      if(e.target.id==="tools-modal") openToolsModal(false);
+    });
+    document.getElementById("tool-reader")?.addEventListener("click", ()=>{
+      openToolsModal(false);
+      try{ openReader(); }catch(err){}
+      try{ ensureReaderFaDock(); }catch(err){}
+    });
+  }
+  document.addEventListener("DOMContentLoaded", boot);
+  window.addEventListener("load", boot);
+})();
+
+/* Reader FA floating */
+function ensureReaderFaDock(){
+  const panel = document.getElementById("reader-panel");
+  const dock = document.getElementById("reader-fa-dock");
+  if(!panel || !dock) return;
+  if(dock.parentElement !== panel){
+    panel.style.position = panel.style.position || "fixed";
+    panel.appendChild(dock);
+  }
+  dock.style.display = "block";
+}
+function sendReaderFa(){
+  const ta = document.getElementById("reader-fa-input");
+  const ans = document.getElementById("reader-fa-answer");
+  if(!ta) return;
+  const q = (ta.value||"").trim();
+  if(!q) return;
+  ta.value = "";
+  if(ans){ ans.classList.add("show"); ans.innerHTML = "<i>Думаю…</i>"; }
+  // also log into main chat storage
+  try{
+    if(typeof addUser==="function") addUser(q);
+    else if(chat){
+      const b=document.createElement("div");
+      b.className="bubble user";
+      b.innerHTML='<span class="text-content"></span>';
+      b.querySelector(".text-content").textContent=q;
+      chat.appendChild(b);
+    }
+  }catch(e){}
+  setTimeout(()=>{
+    let html = "";
+    try{
+      if(typeof localAI==="function") html = localAI(q);
+      else html = "Ответ недоступен";
+    }catch(e){ html = "Ошибка ответа"; }
+    if(ans){ ans.innerHTML = html; ans.classList.add("show"); }
+    try{
+      if(typeof addAI==="function") addAI(html);
+      else if(typeof saveChat==="function") saveChat();
+    }catch(e){}
+    try{ if(typeof saveChat==="function") saveChat(); }catch(e){}
+  }, 280 + Math.random()*220);
+}
+(function wireReaderFa(){
+  function boot(){
+    ensureReaderFaDock();
+    const send = document.getElementById("reader-fa-send");
+    const ta = document.getElementById("reader-fa-input");
+    if(send && !send.dataset.wired){
+      send.dataset.wired="1";
+      send.addEventListener("click", sendReaderFa);
+    }
+    if(ta && !ta.dataset.wired){
+      ta.dataset.wired="1";
+      ta.addEventListener("keydown", (e)=>{
+        if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); sendReaderFa(); }
+      });
+    }
+    // when opening reader
+    const prev = window.openReader;
+    if(typeof prev==="function" && !window._faReaderDockPatched){
+      window._faReaderDockPatched = true;
+      window.openReader = function(){
+        const r = prev.apply(this, arguments);
+        try{ ensureReaderFaDock(); }catch(e){}
+        return r;
+      };
+    }
+  }
+  document.addEventListener("DOMContentLoaded", boot);
+  window.addEventListener("load", boot);
+})();
+
+/* Swipe sidebar: left→right open, right→left close */
+(function wireSidebarSwipe(){
+  let x0=0, y0=0, tracking=false;
+  const EDGE = 28;
+  const TH = 56;
+  function onStart(e){
+    const t = e.touches && e.touches[0];
+    if(!t) return;
+    x0=t.clientX; y0=t.clientY; tracking=true;
+  }
+  function onEnd(e){
+    if(!tracking) return;
+    tracking=false;
+    const t = e.changedTouches && e.changedTouches[0];
+    if(!t) return;
+    const dx=t.clientX-x0, dy=t.clientY-y0;
+    if(Math.abs(dx)<TH || Math.abs(dx)<Math.abs(dy)*1.2) return;
+    const side = document.getElementById("fa-sidebar");
+    const open = side && side.classList.contains("open");
+    // open: swipe from left edge to the right
+    if(!open && dx>TH && x0<EDGE+20){
+      try{ openSidebar(); }catch(err){}
+      return;
+    }
+    // close: swipe right to left while open (or anywhere if open)
+    if(open && dx<-TH){
+      try{ closeSidebar(); }catch(err){}
+    }
+  }
+  document.addEventListener("DOMContentLoaded", ()=>{
+    document.addEventListener("touchstart", onStart, {passive:true});
+    document.addEventListener("touchend", onEnd, {passive:true});
+  });
+})();
+
+/* Home: only greeting */
+(function patchRenderHomeHello(){
+  const prev = typeof renderHome==="function" ? renderHome : null;
+  if(!prev || window._faHomeHelloPatched) return;
+  window._faHomeHelloPatched = true;
+  window.renderHome = function(){
+    try{
+      if(typeof clearHome==="function") clearHome();
+      if(!document.body.classList.contains("enterprise-mode")){
+        if(!state.agent || (typeof isAutoAgent==="function" && !isAutoAgent(state.agent.name))){
+          state.agent = { name:"Fast Model 4.4", icon:"auto_awesome" };
+        }
+      }
+    }catch(e){}
+    const h = document.createElement("div");
+    h.className = "agent-home home-hello";
+    h.id = "default-home";
+    h.textContent = "Здравствуйте, чем могу помочь?";
+    try{ chat.appendChild(h); }catch(e){}
+    state.home = true;
+  };
+})();
+
+window.addEventListener("resize", ()=>{
+  try{
+    if(typeof isMobileLayout==="function" && isMobileLayout()){
+      document.getElementById("input-wrapper")?.classList.remove("centered");
+    }
+  }catch(e){}
+});
+document.addEventListener("DOMContentLoaded", ()=>{
+  try{
+    if(typeof isMobileLayout==="function" && isMobileLayout()){
+      document.getElementById("input-wrapper")?.classList.remove("centered");
+    }
+  }catch(e){}
+});
+
+/* ===== Hard 100% limit: Reader / Live / Plus message ===== */
+function isHardLimit100(){
+  try{
+    if(typeof isLimitBlocked==="function" && isLimitBlocked()) return true;
+  }catch(e){}
+  try{
+    const s = maybeRollLimits(loadLimits());
+    return (s.shortUsed || 0) >= 100;
+  }catch(e){ return false; }
+}
+function getLimitResetLabel(){
+  try{
+    const s = maybeRollLimits(loadLimits());
+    if(typeof formatResetWhen==="function") return formatResetWhen(s.shortResetAt);
+    return "--:--";
+  }catch(e){ return "--:--"; }
+}
+function syncHardLimitUI(){
+  const hard = isHardLimit100();
+  try{ document.body.classList.toggle("limit-hard-100", hard); }catch(e){}
+  // also keep tier-100 if pct path says so
+  try{
+    if(hard) document.body.classList.add("limit-tier-100");
+  }catch(e){}
+  const until = document.getElementById("plus-limit-until");
+  if(until) until.textContent = getLimitResetLabel();
+  const stream = document.getElementById("stream-btn");
+  if(stream){
+    if(hard){
+      stream.classList.add("limit-disabled");
+      stream.setAttribute("aria-disabled","true");
+      stream.title = "Live Chat недоступен при 100% лимита";
+      // exit live mode if active
+      try{
+        if(document.body.classList.contains("live-mode")){
+          document.body.classList.remove("live-mode");
+        }
+      }catch(e){}
+    } else {
+      stream.classList.remove("limit-disabled");
+      stream.removeAttribute("aria-disabled");
+    }
+  }
+  // reader FA
+  const dock = document.getElementById("reader-fa-dock");
+  if(dock){
+    dock.style.pointerEvents = hard ? "none" : "";
+    dock.style.opacity = hard ? ".45" : "";
+  }
+}
+// patch openPlusMenu
+(function patchPlusLimitMsg(){
+  const prev = typeof openPlusMenu==="function" ? openPlusMenu : null;
+  if(!prev || window._faPlusLimitPatched) return;
+  window._faPlusLimitPatched = true;
+  window.openPlusMenu = function(forceToggle){
+    try{ syncHardLimitUI(); }catch(e){}
+    const r = prev.apply(this, arguments);
+    try{
+      const m = document.getElementById("plus-menu");
+      if(m && m.classList.contains("open") && isHardLimit100()){
+        const until = document.getElementById("plus-limit-until");
+        if(until) until.textContent = getLimitResetLabel();
+      }
+    }catch(e){}
+    return r;
+  };
+})();
+// click on limit msg → limits modal
+document.addEventListener("DOMContentLoaded", ()=>{
+  document.getElementById("plus-limit-msg")?.addEventListener("click", (e)=>{
+    e.preventDefault();
+    e.stopPropagation();
+    try{ closePlusMenu(); }catch(err){}
+    try{ openLimitsModal(); }catch(err){}
+  });
+});
+// block openReader at 100%
+(function patchOpenReaderLimit(){
+  const prev = typeof openReader==="function" ? openReader : null;
+  if(!prev || window._faReaderLimitPatched) return;
+  window._faReaderLimitPatched = true;
+  window.openReader = function(){
+    if(isHardLimit100()){
+      try{ showAlert("Reader недоступен при 100% лимита до " + getLimitResetLabel()); }catch(e){}
+      try{ openLimitsModal(); }catch(e){}
+      return;
+    }
+    const r = prev.apply(this, arguments);
+    try{ ensureReaderFaDock && ensureReaderFaDock(); }catch(e){}
+    return r;
+  };
+})();
+// block sendReaderFa
+(function patchSendReaderFa(){
+  const prev = typeof sendReaderFa==="function" ? sendReaderFa : null;
+  if(!prev || window._faSendReaderLimitPatched) return;
+  window._faSendReaderLimitPatched = true;
+  window.sendReaderFa = function(){
+    if(isHardLimit100()){
+      try{ showAlert("Лимит 100% · Reader FA недоступен до " + getLimitResetLabel()); }catch(e){}
+      try{ openLimitsModal(); }catch(e){}
+      return;
+    }
+    return prev.apply(this, arguments);
+  };
+})();
+// block stream / live chat activation
+(function patchStreamLimit(){
+  function boot(){
+    const btn = document.getElementById("stream-btn");
+    if(!btn || btn.dataset.limitWired) return;
+    btn.dataset.limitWired = "1";
+    btn.addEventListener("click", function(e){
+      if(isHardLimit100()){
+        e.preventDefault();
+        e.stopPropagation();
+        try{ showAlert("Live Chat недоступен при 100% лимита"); }catch(err){}
+        try{ openLimitsModal(); }catch(err){}
+      }
+    }, true);
+  }
+  document.addEventListener("DOMContentLoaded", boot);
+  window.addEventListener("load", boot);
+})();
+// hook refreshLimitUI
+(function patchRefreshLimitUI(){
+  const prev = typeof refreshLimitUI==="function" ? refreshLimitUI : null;
+  if(!prev || window._faRefreshLimitHardPatched) return;
+  window._faRefreshLimitHardPatched = true;
+  window.refreshLimitUI = function(){
+    const r = prev.apply(this, arguments);
+    try{ syncHardLimitUI(); }catch(e){}
+    return r;
+  };
+})();
+document.addEventListener("DOMContentLoaded", ()=>{ try{ syncHardLimitUI(); }catch(e){} });
+window.addEventListener("load", ()=>{ try{ syncHardLimitUI(); }catch(e){} });
 
 window.FastAssistant={
  status:()=>({
