@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#0a0b10" />
+  <title>Core Node Searcher</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0b10;
+      --surface: #14151f;
+      --surface-2: #1c1d2a;
+      --on: #e8e8ed;
+      --muted: #9aa0b4;
+      --primary: #7eb6ff;
+      --primary-dim: rgba(126, 182, 255, 0.16);
+      --border: #2a2d3c;
+      --ok: #5ddea8;
+      --danger: #ff8a8a;
+      --radius: 18px;
+      --shadow: 0 16px 48px rgba(0,0,0,.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--on);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    .shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 16px 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      user-select: none;
+    }
+    .brand-mark {
+      width: 36px; height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #7eb6ff, #c4a8ff);
+      display: grid; place-items: center;
+      box-shadow: 0 0 24px rgba(126,182,255,.35);
+    }
+    .brand-mark .material-symbols-rounded { color: #0a0b10; font-size: 22px; }
+    .brand h1 { font-size: 15px; font-weight: 800; letter-spacing: 0.04em; }
+    .brand span { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+    body:not(.has-results):not(.has-viewer) .hero {
+      margin-top: 12vh;
+    }
+    .tagline {
+      text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .tagline em { font-style: normal; color: var(--primary); }
+    .hint {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 8px 8px 16px;
+      box-shadow: var(--shadow);
+    }
+    .search-box:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-dim), var(--shadow);
+    }
+    .search-box .material-symbols-rounded { color: var(--muted); font-size: 22px; }
+    #q {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--on);
+      font-size: 16px;
+      padding: 10px 4px;
+      min-width: 0;
+    }
+    #q::placeholder { color: var(--muted); }
+    #go {
+      width: 44px; height: 44px;
+      border: none;
+      border-radius: 50%;
+      background: var(--primary);
+      display: grid; place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    #go .material-symbols-rounded { color: #0a0b10; font-size: 22px; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--primary); border-color: var(--primary); }
+
+    .results {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .results[hidden] { display: none !important; }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .meta strong { color: var(--on); }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      width: 100%;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .card:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .card .title { font-size: 16px; font-weight: 700; color: var(--primary); }
+    .card .url { font-size: 12px; color: var(--ok); word-break: break-all; }
+    .card .desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .card .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--primary-dim);
+      color: var(--primary);
+    }
+    .badge.lock {
+      background: rgba(255,138,138,.12);
+      color: var(--danger);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .empty code {
+      font-size: 12px;
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--primary);
+    }
+
+    /* In-app viewer: no browser URL bar chrome */
+    .viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .viewer[hidden] { display: none !important; }
+    .viewer-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .viewer-bar button {
+      width: 40px; height: 40px;
+      border: none;
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--on);
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+    .viewer-bar button:hover { color: var(--primary); }
+    .viewer-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .viewer-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    #frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #fff;
+    }
+    .viewer-blocked {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .viewer-blocked[hidden] { display: none !important; }
+    .viewer-blocked .material-symbols-rounded {
+      font-size: 48px;
+      color: var(--primary);
+    }
+    .viewer-blocked a {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .foot {
+      margin-top: auto;
+      padding-top: 20px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="brand">
+      <div class="brand-mark"><span class="material-symbols-rounded">travel_explore</span></div>
+      <div>
+        <h1>CORE NODE SEARCHER</h1>
+        <span>Только ссылки из whitelist в коде · без адреса в UI</span>
+      </div>
+    </header>
+
+    <div class="hero">
+      <div class="tagline">Доступно <em>из кода</em></div>
+      <p class="hint">Поиск только по встроенному списку. Другие сайты не откроются.</p>
+      <form class="search-box" id="form" autocomplete="off">
+        <span class="material-symbols-rounded">search</span>
+        <input id="q" type="search" placeholder="wikipedia, core node, mdn…" enterkeyhint="search" />
+        <button type="submit" id="go" title="Искать">
+          <span class="material-symbols-rounded">arrow_forward</span>
+        </button>
+      </form>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="results" id="results" hidden></div>
+    <footer class="foot">Ограниченный указатель Core Node · whitelist only</footer>
+  </div>
+
+  <!-- Viewer without URL chrome -->
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-bar">
+      <button type="button" id="btn-back" title="Назад">
+        <span class="material-symbols-rounded">arrow_back</span>
+      </button>
+      <div style="min-width:0;flex:1">
+        <div class="viewer-title" id="viewer-title">—</div>
+        <div class="viewer-sub">Открыто внутри Searcher · URL скрыт</div>
+      </div>
+      <button type="button" id="btn-ext" title="В новой вкладке">
+        <span class="material-symbols-rounded">open_in_new</span>
+      </button>
+      <button type="button" id="btn-close" title="Закрыть">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+    <iframe id="frame" title="Содержимое" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+    <div class="viewer-blocked" id="viewer-blocked" hidden>
+      <span class="material-symbols-rounded">link_off</span>
+      <div>
+        Сайт не даёт встроить себя в iframe (защита X-Frame-Options).<br />
+        Можно открыть только во внешней вкладке — всё равно из whitelist.
+      </div>
+      <a id="blocked-link" href="#" target="_blank" rel="noopener noreferrer">Открыть разрешённую ссылку</a>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  /**
+   * WHITELIST — единственный источник ссылок.
+   * open: 'iframe' | 'external'
+   * Многие крупные сайты нельзя в iframe — для них external.
+   */
+  var LINKS = [
+    {
+      id: 'wikipedia',
+      keys: ['wikipedia', 'wiki', 'вики', 'википедия'],
+      title: 'Wikipedia',
+      url: 'https://wikipedia.org',
+      desc: 'Свободная энциклопедия',
+      badge: 'Справочник',
+      open: 'external'
+    },
+    {
+      id: 'wikipedia-ru',
+      keys: ['википедия ру', 'wikipedia ru'],
+      title: 'Википедия (RU)',
+      url: 'https://ru.wikipedia.org',
+      desc: 'Русский раздел Wikipedia',
+      badge: 'Справочник',
+      open: 'external'
+    },
+    {
+      id: 'mdn',
+      keys: ['mdn', 'mozilla', 'web docs'],
+      title: 'MDN Web Docs',
+      url: 'https://developer.mozilla.org',
+      desc: 'Документация HTML / CSS / JS',
+      badge: 'Dev',
+      open: 'external'
+    },
+    {
+      id: 'github',
+      keys: ['github', 'gh', 'гитхаб'],
+      title: 'GitHub',
+      url: 'https://github.com',
+      desc: 'Репозитории и код',
+      badge: 'Dev',
+      open: 'external'
+    },
+    {
+      id: 'stackoverflow',
+      keys: ['stackoverflow', 'stack overflow', 'so'],
+      title: 'Stack Overflow',
+      url: 'https://stackoverflow.com',
+      desc: 'Q&A для разработчиков',
+      badge: 'Dev',
+      open: 'external'
+    },
+    {
+      id: 'osm',
+      keys: ['maps', 'map', 'карты', 'openstreetmap', 'osm'],
+      title: 'OpenStreetMap',
+      url: 'https://www.openstreetmap.org',
+      desc: 'Открытые карты',
+      badge: 'Карты',
+      open: 'external'
+    },
+    {
+      id: 'core-node',
+      keys: ['core node', 'corenode', 'core', 'oracle'],
+      title: 'Core Node',
+      url: 'https://oracle-ai-pro.github.io/oracle/',
+      desc: 'Основное приложение Core Node PRO',
+      badge: 'Home',
+      open: 'iframe'
+    },
+    {
+      id: 'oracle-notepad',
+      keys: ['notepad', 'oracle notepad', 'блокнот'],
+      title: 'Oracle Notepad',
+      url: 'https://oracle-ai-pro.github.io/oracle-notepad',
+      desc: 'Кодинг-блокнот Oracle',
+      badge: 'Home',
+      open: 'iframe'
+    },
+    {
+      id: 'about-un',
+      keys: ['human rights', 'права человека', 'udhr'],
+      title: 'Universal Declaration of Human Rights',
+      url: 'https://www.un.org/en/about-us/universal-declaration-of-human-rights',
+      desc: 'Документ ООН (публичный)',
+      badge: 'Документ',
+      open: 'external'
+    },
+    {
+      id: 'example',
+      keys: ['example', 'example.com', 'demo'],
+      title: 'Example.com',
+      url: 'https://example.com',
+      desc: 'Тестовая страница (обычно открывается в iframe)',
+      badge: 'Demo',
+      open: 'iframe'
+    }
+  ];
+
+  var CHIPS = ['wikipedia', 'mdn', 'github', 'maps', 'core node', 'example'];
+
+  /** Разрешённые origin — жёсткая проверка перед открытием */
+  var ALLOWED_ORIGINS = {};
+  LINKS.forEach(function (L) {
+    try {
+      ALLOWED_ORIGINS[new URL(L.url).origin] = true;
+    } catch (e) {}
+  });
+
+  function isAllowedUrl(url) {
+    try {
+      var u = new URL(url);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+      return !!ALLOWED_ORIGINS[u.origin];
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function norm(s) {
+    return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function search(query) {
+    var q = norm(query);
+    if (!q) return [];
+    var scored = [];
+
+    LINKS.forEach(function (item) {
+      var best = 0;
+      item.keys.forEach(function (k) {
+        k = norm(k);
+        if (q === k) best = Math.max(best, 100);
+        else if (k.indexOf(q) === 0 || q.indexOf(k) === 0) best = Math.max(best, 80);
+        else if (k.indexOf(q) !== -1 || q.indexOf(k) !== -1) best = Math.max(best, 50);
+      });
+      if (norm(item.title).indexOf(q) !== -1) best = Math.max(best, 60);
+      if (best > 0) scored.push({ item: item, score: best });
+    });
+
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (x) { return x.item; });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  var currentUrl = null;
+
+  function openLink(item) {
+    if (!item || !isAllowedUrl(item.url)) {
+      alert('Ссылка не в whitelist кода.');
+      return;
+    }
+    currentUrl = item.url;
+    document.getElementById('viewer-title').textContent = item.title;
+
+    var frame = document.getElementById('frame');
+    var blocked = document.getElementById('viewer-blocked');
+    var viewer = document.getElementById('viewer');
+
+    viewer.hidden = false;
+    document.body.classList.add('has-viewer');
+
+    if (item.open === 'iframe') {
+      blocked.hidden = true;
+      frame.hidden = false;
+      frame.src = item.url;
+      // if iframe fails silently, user can still use open_in_new
+    } else {
+      frame.hidden = true;
+      frame.removeAttribute('src');
+      blocked.hidden = false;
+      var a = document.getElementById('blocked-link');
+      a.href = item.url;
+      a.textContent = 'Открыть «' + item.title + '»';
+    }
+  }
+
+  function closeViewer() {
+    var frame = document.getElementById('frame');
+    frame.removeAttribute('src');
+    frame.hidden = false;
+    document.getElementById('viewer-blocked').hidden = true;
+    document.getElementById('viewer').hidden = true;
+    document.body.classList.remove('has-viewer');
+    currentUrl = null;
+  }
+
+  function render(query, items) {
+    var box = document.getElementById('results');
+    document.body.classList.toggle('has-results', !!norm(query));
+
+    if (!norm(query)) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+
+    box.hidden = false;
+
+    if (!items.length) {
+      box.innerHTML =
+        '<div class="empty">В whitelist нет «' + escapeHtml(query) + '».<br />' +
+        'Попробуйте: <code>wikipedia</code>, <code>mdn</code>, <code>core node</code>, <code>example</code></div>';
+      return;
+    }
+
+    var html = '<div class="meta">В коде найдено: <strong>' + items.length + '</strong></div>';
+    items.forEach(function (it) {
+      html +=
+        '<button type="button" class="card" data-id="' + escapeHtml(it.id) + '">' +
+        '<div class="title">' + escapeHtml(it.title) + '</div>' +
+        '<div class="url">' + escapeHtml(it.url) + '</div>' +
+        '<div class="desc">' + escapeHtml(it.desc) + '</div>' +
+        '<div class="row">' +
+        '<span class="badge">' + escapeHtml(it.badge) + '</span>' +
+        (it.open === 'iframe'
+          ? '<span class="badge">внутри Searcher</span>'
+          : '<span class="badge lock">только внешняя вкладка</span>') +
+        '</div></button>';
+    });
+    box.innerHTML = html;
+
+    box.querySelectorAll('.card').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var item = LINKS.filter(function (L) { return L.id === id; })[0];
+        openLink(item);
+      });
+    });
+  }
+
+  function run(q) {
+    q = String(q || '').trim();
+    document.getElementById('q').value = q;
+    render(q, search(q));
+  }
+
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    run(document.getElementById('q').value);
+  });
+
+  var chips = document.getElementById('chips');
+  CHIPS.forEach(function (label) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.addEventListener('click', function () { run(label); });
+    chips.appendChild(b);
+  });
+
+  var t = null;
+  document.getElementById('q').addEventListener('input', function () {
+    clearTimeout(t);
+    var v = this.value;
+    t = setTimeout(function () {
+      if (norm(v).length >= 2) run(v);
+      else if (!norm(v)) render('', []);
+    }, 160);
+  });
+
+  document.getElementById('btn-close').addEventListener('click', closeViewer);
+  document.getElementById('btn-back').addEventListener('click', closeViewer);
+  document.getElementById('btn-ext').addEventListener('click', function () {
+    if (currentUrl && isAllowedUrl(currentUrl)) {
+      window.open(currentUrl, '_blank', 'noopener,noreferrer');
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeViewer();
+  });
+
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.get('q')) run(params.get('q'));
+  } catch (e) {}
+})();
+  </script>
+</body>
+</html>
