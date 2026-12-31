@@ -1,1349 +1,363 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Core Node 2.6.1 | Обзор и нововведения</title>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
-    <meta name="theme-color" content="#000000">
-    <style>
-        :root {
-            --bg: #0a0b10;
-            --surface: #14151f;
-            --surface-variant: #1f202e;
-            --on-surface: #e3e2e6;
-            --on-surface-variant: #c7c6ca;
-            --primary: #adc6ff;
-            --primary-container: #254487;
-            --secondary: #e8bbf1;
-            --border: #434753;
-            --grad: linear-gradient(90deg, #adc6ff 0%, #e8bbf1 100%);
-            --glass-bg: rgba(31, 32, 46, 0.75);
-            --radius-large: 28px;
-            --radius-medium: 16px;
-            --danger: #ff8a80;
-            --code-bg: #0c0d12;
-            --success: #7ddea5;
-            --warning: #ffcc80;
-        }
-        body.light-theme {
-            --bg: #f4f5fa;
-            --surface: #ffffff;
-            --surface-variant: #eef0f5;
-            --on-surface: #1a1b26;
-            --on-surface-variant: #575a6c;
-            --primary: #3b5ba9;
-            --primary-container: #d9e2ff;
-            --secondary: #7c3aed;
-            --border: #d0d3de;
-            --glass-bg: rgba(255, 255, 255, 0.82);
-            --code-bg: #1a1b26;
-            --success: #1b7a45;
-            --warning: #c77700;
-        }
-        body.true-black-theme {
-            --bg: #000000;
-            --surface: #0a0a0a;
-            --surface-variant: #141414;
-            --on-surface: #ffffff;
-            --on-surface-variant: #a0a0a0;
-            --primary: #adc6ff;
-            --primary-container: #1a1a2e;
-            --secondary: #cccccc;
-            --border: #222222;
-            --grad: linear-gradient(90deg, #adc6ff 0%, #adc6ff 100%);
-            --glass-bg: rgba(10, 10, 10, 0.88);
-            --code-bg: #050505;
-            --success: #7ddea5;
-            --warning: #ffcc80;
-        }
-        body.true-black-theme .hero-banner {
-            background: radial-gradient(circle at 50% 40%, #0a0a12 0%, #000 75%);
-        }
-        body.true-black-theme .hero-blur { opacity: 0.08; }
-        body.true-black-theme .card:hover {
-            box-shadow: 0 12px 28px rgba(173, 198, 255, 0.08);
-        }
-        body {
-            margin: 0; padding: 0;
-            background: var(--bg);
-            color: var(--on-surface);
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            overflow-x: hidden;
-            transition: background 0.3s ease, color 0.3s ease;
-        }
-        .theme-bar {
-            position: fixed; top: 16px; right: 16px; z-index: 1100;
-            display: flex; gap: 6px; padding: 6px;
-            border-radius: 14px; background: var(--glass-bg);
-            backdrop-filter: blur(12px); border: 1px solid var(--border);
-        }
-        .theme-bar button {
-            border: none; background: transparent; color: var(--on-surface-variant);
-            font-size: 11px; font-weight: 700; padding: 8px 10px;
-            border-radius: 10px; cursor: pointer;
-        }
-        .theme-bar button.active {
-            background: var(--primary-container); color: var(--primary);
-        }
-        .hero-banner {
-            position: relative; width: 100%; min-height: 78vh;
-            display: flex; flex-direction: column; justify-content: center;
-            align-items: center; text-align: center;
-            padding: 80px 20px 60px; box-sizing: border-box;
-            background: radial-gradient(circle at 50% 50%, #14151f 0%, var(--bg) 80%);
-            overflow: hidden;
-        }
-        .hero-blur {
-            position: absolute; width: 450px; height: 450px;
-            background: var(--grad); filter: blur(150px);
-            opacity: 0.15; border-radius: 50%; z-index: 1;
-        }
-        .blob-container {
-            position: relative; width: 120px; height: 60px;
-            display: flex; align-items: center; justify-content: center;
-            filter: url('#gooey'); margin-bottom: 24px; z-index: 2;
-        }
-        .blob { position: absolute; width: 36px; height: 36px; border-radius: 50%; }
-        .cyan-blob {
-            background: var(--primary);
-            animation: pulseLeft 3s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .purple-blob {
-            background: var(--secondary);
-            animation: pulseRight 3s infinite alternate cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        body.true-black-theme .purple-blob { background: var(--primary); opacity: 0.7; }
-        @keyframes pulseLeft {
-            0% { transform: translateX(-22px) scale(1); }
-            100% { transform: translateX(8px) scale(1.15); }
-        }
-        @keyframes pulseRight {
-            0% { transform: translateX(22px) scale(1); }
-            100% { transform: translateX(-8px) scale(1.15); }
-        }
-        .release-pill {
-            z-index: 2; display: inline-flex; align-items: center; gap: 8px;
-            padding: 6px 14px; border-radius: 999px;
-            background: var(--primary-container); color: var(--primary);
-            font-size: 12px; font-weight: 800; letter-spacing: 0.4px;
-            margin-bottom: 18px;
-            border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
-        }
-        .release-pill .dot {
-            width: 8px; height: 8px; border-radius: 50%;
-            background: var(--primary); box-shadow: 0 0 10px var(--primary);
-            animation: blink 1.6s infinite;
-        }
-        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-        .hero-title {
-            font-size: clamp(32px, 6vw, 58px); font-weight: 900;
-            letter-spacing: -1.5px; margin: 0 0 16px; z-index: 2;
-            background: var(--grad);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        body.true-black-theme .hero-title {
-            background: none; -webkit-text-fill-color: #fff; color: #fff;
-        }
-        .hero-subtitle {
-            font-size: clamp(15px, 2.5vw, 19px); color: var(--on-surface-variant);
-            max-width: 720px; margin: 0 auto 28px; line-height: 1.6;
-            z-index: 2; font-weight: 500;
-        }
-        .hero-actions {
-            z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;
-        }
-        .action-btn {
-            background: var(--primary); color: var(--bg); border: none;
-            padding: 14px 28px; border-radius: var(--radius-large);
-            font-size: 15px; font-weight: 700; cursor: pointer;
-            transition: all 0.25s ease; text-decoration: none;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-            display: inline-flex; align-items: center; gap: 8px;
-        }
-        body.true-black-theme .action-btn { color: #000; }
-        .action-btn:hover { transform: scale(1.04); filter: brightness(1.08); }
-        .action-btn.ghost {
-            background: transparent; color: var(--primary);
-            border: 1px solid var(--border); box-shadow: none;
-        }
-        .floating-try-btn {
-            position: fixed; bottom: 24px; right: 24px;
-            background: var(--primary); color: var(--bg);
-            padding: 14px 28px; border-radius: var(--radius-large);
-            font-weight: 800; font-size: 15px; text-decoration: none;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 1000;
-            opacity: 0; visibility: hidden; transform: translateY(20px);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        body.true-black-theme .floating-try-btn { color: #000; }
-        .floating-try-btn.visible {
-            opacity: 1; visibility: visible; transform: translateY(0);
-        }
-        .main-container {
-            max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px;
-        }
-        .features-headline { text-align: center; margin-bottom: 40px; }
-        .features-headline h2 { font-size: 30px; font-weight: 800; margin: 0 0 10px; }
-        .features-headline p { color: var(--on-surface-variant); font-size: 15px; margin: 0; }
-        .section-label {
-            display: inline-flex; align-items: center; gap: 6px;
-            font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
-            text-transform: uppercase; color: var(--primary); margin-bottom: 12px;
-        }
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 22px; margin-bottom: 56px;
-        }
-        .card {
-            background: var(--surface); border: 1px solid var(--border);
-            border-radius: var(--radius-medium); padding: 26px;
-            transition: all 0.3s ease; position: relative; overflow: hidden;
-        }
-        .card:hover {
-            transform: translateY(-5px); border-color: var(--primary);
-            box-shadow: 0 12px 30px rgba(0,0,0,0.35);
-        }
-        .card.new::after {
-            content: 'НОВОЕ'; position: absolute; top: 14px; right: 14px;
-            font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
-            padding: 3px 8px; border-radius: 6px;
-            background: var(--primary); color: var(--bg);
-        }
-        body.true-black-theme .card.new::after { color: #000; }
-        .card-top-row {
-            display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
-        }
-        .card-icon {
-            width: 40px; height: 40px; border-radius: 12px;
-            background: var(--primary-container); color: var(--primary);
-            display: flex; align-items: center; justify-content: center;
-        }
-        .card-icon .material-symbols-rounded { font-size: 22px; }
-        .card-heading { font-size: 18px; font-weight: 700; margin: 0 0 8px; }
-        .card-text {
-            font-size: 13.5px; color: var(--on-surface-variant);
-            line-height: 1.55; margin: 0 0 14px;
-        }
-        .preview {
-            border-radius: 12px; border: 1px solid var(--border);
-            background: var(--surface-variant); padding: 12px; font-size: 12px;
-        }
-        .preview-code {
-            background: var(--code-bg); border-radius: 10px;
-            overflow: hidden; border: 1px solid var(--border);
-        }
-        .preview-code-bar {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 6px 10px; background: rgba(255,255,255,0.04);
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-            color: var(--primary); font-size: 10px; font-weight: 700;
-            text-transform: uppercase;
-        }
-        .preview-code pre {
-            margin: 0; padding: 10px 12px; color: #e6edf3;
-            font-family: ui-monospace, Menlo, Consolas, monospace;
-            font-size: 11px; line-height: 1.45; overflow: hidden;
-        }
-        .preview-api-chip {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 6px 12px; border-radius: 999px;
-            border: 1px solid var(--border); background: var(--glass-bg);
-            color: var(--primary); font-size: 11px; font-weight: 700;
-        }
-        .preview-error {
-            display: flex; gap: 10px; padding: 10px; border-radius: 12px;
-            border: 1px solid rgba(255, 82, 82, 0.35);
-            background: rgba(255, 82, 82, 0.08); align-items: flex-start;
-        }
-        .preview-error .material-symbols-rounded { color: var(--danger); font-size: 20px; }
-        .preview-error-title { font-weight: 700; font-size: 12px; color: var(--danger); }
-        .preview-error-text { font-size: 11px; color: var(--on-surface-variant); margin: 2px 0 8px; }
-        .preview-retry {
-            display: inline-flex; align-items: center; gap: 4px;
-            padding: 5px 10px; border-radius: 8px;
-            border: 1px solid var(--border); background: var(--surface);
-            color: var(--primary); font-size: 11px; font-weight: 700;
-        }
-        .preview-think {
-            display: flex; align-items: center; gap: 10px;
-            color: var(--on-surface-variant); font-size: 12px;
-        }
-        .think-mini { width: 28px; height: 28px; position: relative; }
-        .think-mini .td {
-            position: absolute; width: 8px; height: 8px; border-radius: 50%;
-            background: var(--primary); top: 50%; left: 50%; margin: -4px 0 0 -4px;
-            animation: orbit 1.2s linear infinite;
-        }
-        .think-mini .td:nth-child(2) { animation-delay: -0.6s; opacity: 0.7; }
-        @keyframes orbit {
-            0% { transform: rotate(0deg) translateX(8px) rotate(0deg); }
-            100% { transform: rotate(360deg) translateX(8px) rotate(-360deg); }
-        }
-        .preview-split {
-            display: grid; grid-template-columns: 1fr 4px 1fr; gap: 0;
-            height: 56px; border-radius: 10px; overflow: hidden;
-            border: 1px solid var(--border);
-        }
-        .preview-split .pane {
-            background: var(--surface); display: flex; align-items: center;
-            justify-content: center; font-size: 10px; font-weight: 700;
-            color: var(--on-surface-variant);
-        }
-        .preview-split .resizer { background: var(--primary); opacity: 0.5; }
-        .preview-themes { display: flex; gap: 8px; }
-        .theme-swatch {
-            flex: 1; height: 36px; border-radius: 10px; border: 1px solid var(--border);
-            display: flex; align-items: flex-end; justify-content: center;
-            padding-bottom: 4px; font-size: 9px; font-weight: 700;
-        }
-        .swatch-light { background: #f4f5fa; color: #1a1b26; }
-        .swatch-dark { background: #14151f; color: #adc6ff; }
-        .swatch-black { background: #000; color: #fff; border-color: #333; }
-        .promo-block {
-            background: linear-gradient(180deg, var(--surface-variant) 0%, var(--surface) 100%);
-            border: 1px solid var(--border); border-radius: var(--radius-large);
-            padding: 36px; position: relative; overflow: hidden; margin-bottom: 36px;
-        }
-        .promo-block::before {
-            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-            background: var(--grad);
-        }
-        .badge {
-            display: inline-flex; align-items: center; gap: 6px;
-            background: var(--primary-container); color: var(--primary);
-            padding: 6px 14px; border-radius: 20px; font-size: 11px;
-            font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px;
-            margin-bottom: 20px;
-        }
-        .settings-guide-list { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
-        .settings-item {
-            background: var(--surface); border: 1px solid var(--border);
-            border-radius: 14px; padding: 16px 18px;
-            display: flex; justify-content: space-between; align-items: center; gap: 14px;
-        }
-        .settings-item-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; }
-        .settings-item-desc {
-            font-size: 12.5px; color: var(--on-surface-variant); margin: 0; line-height: 1.4;
-        }
-        .setting-badge-pill {
-            background: var(--surface-variant); border: 1px solid var(--border);
-            padding: 6px 12px; border-radius: 8px; font-size: 11px;
-            font-weight: 600; color: var(--primary); white-space: nowrap;
-        }
-        .log-terminal {
-            font-family: ui-monospace, 'Courier New', monospace;
-            background: #000; padding: 20px; border-radius: 14px;
-            color: var(--primary); font-size: 12.5px; line-height: 1.65;
-            overflow-x: auto; border: 1px solid var(--border); margin-top: 22px;
-        }
-        .changelog { display: grid; gap: 10px; margin-top: 16px; }
-        .changelog-item {
-            display: flex; gap: 12px; align-items: flex-start;
-            padding: 12px 14px; border-radius: 12px;
-            background: var(--surface); border: 1px solid var(--border);
-            font-size: 13px; line-height: 1.45;
-        }
-        .changelog-item .tag {
-            flex-shrink: 0; font-size: 10px; font-weight: 800;
-            padding: 3px 8px; border-radius: 6px;
-            background: var(--primary-container); color: var(--primary);
-        }
-        footer {
-            text-align: center; padding: 40px 20px;
-            color: var(--on-surface-variant); font-size: 13px;
-            border-top: 1px solid var(--border);
-        }
-
-        
-        .card.soon::after {
-            content: 'СКОРО'; position: absolute; top: 14px; right: 14px;
-            font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
-            padding: 3px 8px; border-radius: 6px;
-            background: color-mix(in srgb, var(--secondary) 35%, var(--surface-variant));
-            color: var(--secondary);
-            border: 1px solid color-mix(in srgb, var(--secondary) 40%, transparent);
-        }
-        body.true-black-theme .card.soon::after {
-            background: #1a1a1a; color: #e8bbf1; border-color: #333;
-        }
-        body.light-theme .card.soon::after {
-            background: #f3e8ff; color: #7c3aed; border-color: #ddd6fe;
-        }
-        .soon-section-head {
-            text-align: center; margin: 8px 0 28px;
-        }
-        .soon-section-head h2 { font-size: 26px; font-weight: 800; margin: 0 0 8px; }
-        .soon-section-head p { color: var(--on-surface-variant); font-size: 14px; margin: 0; line-height: 1.5; }
-        .preview-nav-tabs {
-            display: flex; gap: 4px; padding: 6px; border-radius: 14px;
-            background: var(--bg); border: 1px solid var(--border);
-            overflow-x: auto;
-        }
-        .preview-nav-tabs .tn {
-            flex: 1; min-width: 56px; text-align: center;
-            padding: 8px 6px; border-radius: 10px;
-            font-size: 9px; font-weight: 700; color: var(--on-surface-variant);
-            display: flex; flex-direction: column; align-items: center; gap: 2px;
-        }
-        .preview-nav-tabs .tn .material-symbols-rounded { font-size: 16px; }
-        .preview-nav-tabs .tn.on {
-            background: var(--primary-container); color: var(--primary);
-        }
-        .preview-nav-tabs .tn.add {
-            border: 1px dashed var(--border); color: var(--primary); opacity: 0.85;
-        }
-        .preview-scenario {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-        }
-        .preview-scenario .sc-col {
-            border-radius: 10px; border: 1px solid var(--border);
-            background: var(--bg); padding: 8px; min-height: 64px;
-        }
-        .preview-scenario .sc-label {
-            font-size: 9px; font-weight: 800; text-transform: uppercase;
-            color: var(--primary); margin-bottom: 4px; letter-spacing: 0.3px;
-        }
-        .preview-scenario .sc-line {
-            height: 6px; border-radius: 4px; background: var(--surface-variant);
-            margin-bottom: 4px;
-        }
-        .preview-scenario .sc-line.w60 { width: 60%; }
-        .preview-scenario .sc-line.w80 { width: 80%; }
-        .preview-scenario .sc-chip {
-            display: inline-flex; align-items: center; gap: 3px;
-            font-size: 9px; font-weight: 700; padding: 3px 6px;
-            border-radius: 6px; background: var(--primary-container); color: var(--primary);
-            margin-top: 4px;
-        }
-        .preview-agent {
-            display: flex; align-items: center; gap: 10px;
-        }
-        .preview-agent-avatar {
-            width: 36px; height: 36px; border-radius: 12px;
-            background: var(--grad); display: flex; align-items: center; justify-content: center;
-            color: #0a0b10; flex-shrink: 0;
-        }
-        body.true-black-theme .preview-agent-avatar { color: #000; }
-        .preview-agent-meta { font-size: 11px; line-height: 1.35; }
-        .preview-agent-meta b { display: block; font-size: 12px; color: var(--on-surface); }
-        .preview-focus {
-            display: flex; flex-direction: column; gap: 6px;
-        }
-        .preview-focus .ft {
-            display: flex; align-items: center; gap: 8px;
-            padding: 8px 10px; border-radius: 10px;
-            background: var(--bg); border: 1px solid var(--border);
-            font-size: 11px; font-weight: 600;
-        }
-        .preview-focus .ft .material-symbols-rounded { font-size: 18px; color: var(--primary); }
-        .preview-focus .ft.muted { opacity: 0.7; font-weight: 500; color: var(--on-surface-variant); }
-
-        /* ===== Limit visual scales ===== */
-        .limits-showcase {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 16px;
-            margin-top: 8px;
-        }
-        .limit-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 18px;
-        }
-        .limit-card-head {
-            display: flex; align-items: center; justify-content: space-between;
-            gap: 10px; margin-bottom: 12px;
-        }
-        .limit-card-title {
-            display: flex; align-items: center; gap: 8px;
-            font-size: 14px; font-weight: 800;
-        }
-        .limit-card-title .material-symbols-rounded {
-            font-size: 20px; color: var(--primary);
-        }
-        .limit-pct {
-            font-size: 13px; font-weight: 900; color: var(--primary);
-            font-variant-numeric: tabular-nums;
-        }
-        .limit-pct.warn { color: var(--warning); }
-        .limit-pct.full { color: var(--danger); }
-        .limit-wave-track {
-            position: relative;
-            height: 18px;
-            border-radius: 999px;
-            overflow: hidden;
-            background: var(--bg);
-            border: 1px solid var(--border);
-        }
-        .limit-wave-fill {
-            position: absolute; left: 0; top: 0; bottom: 0;
-            border-radius: 999px;
-            background: repeating-linear-gradient(
-                -45deg,
-                var(--primary) 0 8px,
-                color-mix(in srgb, var(--primary) 55%, transparent) 8px 16px
-            );
-            background-size: 22px 22px;
-            animation: limitWave 1.1s linear infinite;
-            transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .limit-wave-fill.warn {
-            background: repeating-linear-gradient(
-                -45deg,
-                var(--warning) 0 8px,
-                color-mix(in srgb, var(--warning) 55%, transparent) 8px 16px
-            );
-            background-size: 22px 22px;
-        }
-        .limit-wave-fill.full {
-            background: repeating-linear-gradient(
-                -45deg,
-                var(--danger) 0 8px,
-                color-mix(in srgb, var(--danger) 55%, transparent) 8px 16px
-            );
-            background-size: 22px 22px;
-        }
-        .limit-wave-fill.ok {
-            background: repeating-linear-gradient(
-                -45deg,
-                var(--success) 0 8px,
-                color-mix(in srgb, var(--success) 55%, transparent) 8px 16px
-            );
-            background-size: 22px 22px;
-        }
-        @keyframes limitWave {
-            from { background-position: 0 0; }
-            to { background-position: 22px 0; }
-        }
-        .limit-meta {
-            display: flex; justify-content: space-between; gap: 8px;
-            margin-top: 8px; font-size: 11px; color: var(--on-surface-variant);
-            line-height: 1.35;
-        }
-        .limit-meta b { color: var(--on-surface); font-weight: 700; }
-        .limit-tiers {
-            display: grid; gap: 8px; margin-top: 14px;
-        }
-        .tier-row {
-            display: grid; grid-template-columns: 1fr 72px;
-            align-items: center; gap: 10px;
-            font-size: 12px; color: var(--on-surface-variant);
-        }
-        .tier-row span:last-child {
-            text-align: right; font-weight: 800; color: var(--primary);
-            font-variant-numeric: tabular-nums;
-        }
-        .tier-bar {
-            height: 8px; border-radius: 999px; background: var(--bg);
-            border: 1px solid var(--border); overflow: hidden; grid-column: 1 / -1;
-        }
-        .tier-bar > i {
-            display: block; height: 100%; border-radius: 999px;
-            background: var(--primary); opacity: 0.85;
-        }
-        .limit-note {
-            margin-top: 16px; padding: 12px 14px; border-radius: 12px;
-            border: 1px dashed var(--border); font-size: 12px;
-            color: var(--on-surface-variant); line-height: 1.5;
-        }
-        .limit-note b { color: var(--on-surface); }
-
-        @media (max-width: 640px) {
-            .promo-block { padding: 24px 18px; }
-            .settings-item { flex-direction: column; align-items: flex-start; }
-            .theme-bar { top: 10px; right: 10px; }
-            .floating-try-btn { right: 16px; bottom: 16px; padding: 12px 18px; font-size: 13px; }
-        }
-    
-        /* ===== 2.6.1 wave banner ===== */
-        .hero-banner-v261 {
-            position: relative;
-            width: 100%;
-            min-height: 88vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            padding: 96px 20px 72px;
-            box-sizing: border-box;
-            background: radial-gradient(circle at 50% 42%, #12131c 0%, var(--bg) 72%);
-            overflow: hidden;
-        }
-        body.light-theme .hero-banner-v261 {
-            background: radial-gradient(circle at 50% 42%, #eef1ff 0%, var(--bg) 75%);
-        }
-        body.true-black-theme .hero-banner-v261 {
-            background: radial-gradient(circle at 50% 40%, #0a0a12 0%, #000 75%);
-        }
-        .wave-stage {
-            position: relative;
-            width: min(280px, 70vw);
-            height: min(280px, 70vw);
-            display: grid;
-            place-items: center;
-            z-index: 2;
-            margin-bottom: 28px;
-        }
-        .wave-svg {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-        }
-        .wave-ring {
-            fill: none;
-            stroke: url(#waveGrad);
-            stroke-width: 2.2;
-            stroke-linecap: round;
-            stroke-dasharray: 8 14;
-            opacity: 0.85;
-            transform-origin: 50% 50%;
-            animation: waveSpin 7s linear infinite, wavePulse 2.8s ease-in-out infinite;
-        }
-        .wave-ring.r2 {
-            stroke-dasharray: 5 11;
-            animation-duration: 11s, 3.4s;
-            animation-direction: reverse, alternate;
-            opacity: 0.55;
-        }
-        .wave-ring.r3 {
-            stroke-dasharray: 3 9;
-            animation-duration: 15s, 4s;
-            opacity: 0.35;
-        }
-        @keyframes waveSpin {
-            to { transform: rotate(360deg); }
-        }
-        @keyframes wavePulse {
-            0%, 100% { stroke-width: 1.6; }
-            50% { stroke-width: 2.8; }
-        }
-        .wave-core {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            opacity: 0;
-            transform: scale(0.92);
-            animation: coreReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1.8s forwards;
-        }
-        @keyframes coreReveal {
-            to { opacity: 1; transform: scale(1); }
-        }
-        .wave-core .lbl-top {
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: 0.28em;
-            text-transform: uppercase;
-            color: var(--on-surface-variant);
-        }
-        .wave-core .lbl-ver {
-            font-size: clamp(42px, 10vw, 64px);
-            font-weight: 900;
-            letter-spacing: -0.04em;
-            line-height: 1;
-            background: var(--grad);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        body.true-black-theme .wave-core .lbl-ver {
-            background: none;
-            -webkit-text-fill-color: #fff;
-            color: #fff;
-        }
-        .wave-core .lbl-date {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--on-surface-variant);
-            margin-top: 4px;
-        }
-        .hero-actions-v261 {
-            z-index: 2;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            justify-content: center;
-            opacity: 0;
-            transform: translateY(12px);
-            animation: coreReveal 0.7s ease 2.4s forwards;
-        }
-        .hero-blur-soft {
-            position: absolute;
-            width: 480px; height: 480px;
-            background: var(--grad);
-            filter: blur(160px);
-            opacity: 0.12;
-            border-radius: 50%;
-            z-index: 1;
-            pointer-events: none;
-        }
-
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Трейлер и планы Core Node 2.6.2. Новые возможности, проекты, Toast-уведомления и обновлённые лимиты.">
+  <title>Core Node 2.6.2 — Следующее обновление</title>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#08090e; --surface:#11131c; --surface-2:#191c28; --surface-3:#202435;
+      --text:#eef0f7; --muted:#a9aec0; --primary:#adc6ff; --primary-2:#8b9fff;
+      --secondary:#e8bbf1; --border:rgba(190,201,235,.16); --success:#83dfac;
+      --warning:#ffd18a; --danger:#ff918b; --gradient:linear-gradient(100deg,#adc6ff,#e8bbf1);
+      --shadow:0 18px 54px rgba(0,0,0,.28); --radius:22px;
+    }
+    body.light-theme {
+      color-scheme:light; --bg:#f4f6fb; --surface:#fff; --surface-2:#edf0f7; --surface-3:#e4e9f4;
+      --text:#191c29; --muted:#60677a; --primary:#385aa8; --primary-2:#6650b7;
+      --secondary:#8052a5; --border:rgba(45,55,85,.16); --success:#167344;
+      --warning:#9a5d00; --danger:#b52f35; --gradient:linear-gradient(100deg,#385aa8,#8052a5);
+      --shadow:0 18px 54px rgba(30,40,70,.10);
+    }
+    body.true-black-theme {
+      color-scheme:dark; --bg:#000; --surface:#080808; --surface-2:#101010; --surface-3:#171717;
+      --text:#fff; --muted:#aaa; --primary:#c3d3ff; --primary-2:#c3d3ff;
+      --secondary:#d7d7d7; --border:rgba(255,255,255,.13); --gradient:linear-gradient(100deg,#c3d3ff,#fff);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:82px}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;transition:background .25s,color .25s}
+    a{color:inherit}
+    .ms{font-family:"Material Symbols Rounded";font-weight:normal;font-style:normal;font-size:22px;line-height:1;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;direction:ltr;-webkit-font-feature-settings:"liga";-webkit-font-smoothing:antialiased}
+    .theme-bar{position:fixed;right:16px;top:14px;z-index:20;display:flex;gap:4px;padding:5px;border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(16px)}
+    .theme-bar button{border:0;border-radius:10px;padding:8px 10px;background:transparent;color:var(--muted);font-size:11px;font-weight:750;cursor:pointer}
+    .theme-bar button.active{background:var(--surface-3);color:var(--primary)}
+    .hero{min-height:88vh;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:100px 22px 76px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--primary) 12%,var(--bg)) 0%,var(--bg) 62%)}
+    .hero::before,.hero::after{content:"";position:absolute;width:min(60vw,540px);aspect-ratio:1;border-radius:50%;filter:blur(105px);opacity:.11;pointer-events:none;background:var(--primary);transform:translate(-28%,-15%)}
+    .hero::after{background:var(--secondary);transform:translate(30%,20%);opacity:.08}
+    .hero-inner{position:relative;z-index:1;max-width:900px}
+    .orb{width:126px;height:126px;margin:0 auto 28px;border-radius:50%;position:relative;display:grid;place-items:center}
+    .orb::before,.orb::after{content:"";position:absolute;inset:5px;border:1.5px solid var(--primary);border-radius:50%;opacity:.8;transform:rotate(-25deg) scaleX(.72);animation:orbit 12s linear infinite}
+    .orb::after{inset:17px;border-color:var(--secondary);transform:rotate(55deg) scaleX(.72);animation-direction:reverse;animation-duration:16s;opacity:.7}
+    .orb-core{width:50px;height:50px;border-radius:17px;background:var(--gradient);box-shadow:0 0 42px color-mix(in srgb,var(--primary) 28%,transparent);display:grid;place-items:center;color:#08090e}
+    @keyframes orbit{to{rotate:360deg}}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid color-mix(in srgb,var(--primary) 35%,transparent);border-radius:999px;background:color-mix(in srgb,var(--primary) 12%,var(--surface));color:var(--primary);font-size:11px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+    .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 12px var(--primary)}
+    h1{font-size:clamp(44px,9vw,88px);line-height:.98;letter-spacing:-.065em;margin:22px 0 14px;font-weight:950;background:var(--gradient);-webkit-background-clip:text;background-clip:text;color:transparent}
+    body.true-black-theme h1{background:none;color:#fff;-webkit-text-fill-color:#fff}
+    .hero-sub{max-width:690px;margin:0 auto;color:var(--muted);font-size:clamp(15px,2.1vw,19px);line-height:1.65}
+    .release-note{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:10px 14px;border:1px solid var(--border);border-radius:13px;background:var(--surface);font-size:13px;color:var(--muted)}
+    .release-note b{color:var(--warning)}
+    .hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 19px;border-radius:14px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:800;text-decoration:none;cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+    .btn:hover{transform:translateY(-2px);border-color:var(--primary)}
+    .btn.primary{background:var(--primary);color:#07101f;border-color:transparent}
+    .btn.ghost{background:transparent;color:var(--primary)}
+    .floating-link{position:fixed;right:20px;bottom:20px;z-index:15;opacity:0;visibility:hidden;transform:translateY(12px);transition:.22s}
+    .floating-link.show{opacity:1;visibility:visible;transform:none}
+    main{max-width:1120px;margin:0 auto;padding:54px 24px 80px}
+    section{margin:0 0 70px}
+    .section-head{text-align:center;margin:0 auto 28px;max-width:760px}
+    .section-kicker{display:inline-flex;align-items:center;gap:7px;color:var(--primary);font-size:11px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+    h2{font-size:clamp(25px,4vw,36px);letter-spacing:-.035em;margin:0 0 10px;font-weight:900}
+    .section-head p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .card{min-width:0;padding:22px;border:1px solid var(--border);border-radius:var(--radius);background:linear-gradient(150deg,var(--surface-2),var(--surface));box-shadow:var(--shadow);position:relative;overflow:hidden}
+    .card-icon{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;color:var(--primary);background:color-mix(in srgb,var(--primary) 13%,var(--surface));margin-bottom:16px}
+    .card h3{margin:0 0 8px;font-size:17px;letter-spacing:-.02em}
+    .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.58}
+    .status{display:inline-flex;margin-top:14px;padding:5px 9px;border-radius:8px;background:var(--surface-3);color:var(--primary);font-size:10px;font-weight:850;letter-spacing:.04em;text-transform:uppercase}
+    .status.consider{color:var(--warning)}
+    .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+    .project-card{padding:23px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);display:flex;flex-direction:column;min-height:230px}
+    .project-card .project-type{color:var(--primary);font-size:10px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px}
+    .project-card h3{font-size:20px;margin:0 0 9px;letter-spacing:-.03em}
+    .project-card p{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+    .project-card .status{align-self:flex-start;margin-top:auto;padding-top:6px}
+    .note{padding:15px 17px;border:1px dashed var(--border);border-radius:15px;color:var(--muted);font-size:12px;line-height:1.6;margin-top:16px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+    .limits-wrap{padding:clamp(20px,4vw,34px);border:1px solid var(--border);border-radius:28px;background:linear-gradient(145deg,var(--surface-2),var(--surface));box-shadow:var(--shadow)}
+    .limits-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .limit-row{padding:15px;border:1px solid var(--border);border-radius:15px;background:var(--surface);display:flex;gap:12px;align-items:flex-start}
+    .limit-row .ms{color:var(--primary);margin-top:1px}
+    .limit-row b{display:block;font-size:13px;margin-bottom:4px}
+    .limit-row span.desc{display:block;color:var(--muted);font-size:12px;line-height:1.5}
+    .limit-callout{margin-top:14px;padding:15px;border-radius:15px;background:color-mix(in srgb,var(--warning) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--warning) 30%,var(--border));font-size:13px;line-height:1.6}
+    .limit-callout b{color:var(--warning)}
+    .toast-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .toast-preview{display:flex;align-items:flex-start;gap:12px;padding:16px;border:1px solid var(--border);border-radius:17px;background:var(--surface);box-shadow:var(--shadow);min-width:0}
+    .toast-symbol{flex:0 0 36px;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 14%,var(--surface));color:var(--primary)}
+    .toast-symbol.success{color:var(--success);background:color-mix(in srgb,var(--success) 12%,var(--surface))}
+    .toast-symbol.warning{color:var(--warning);background:color-mix(in srgb,var(--warning) 12%,var(--surface))}
+    .toast-symbol.error{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
+    .toast-content{min-width:0;flex:1}
+    .toast-content h3{font-size:13px;margin:1px 0 4px}
+    .toast-content p{margin:0;color:var(--muted);font-size:11.5px;line-height:1.5}
+    .toast-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+    .toast-actions button{border:1px solid var(--border);border-radius:9px;padding:7px 10px;background:var(--surface-2);color:var(--primary);font-size:10px;font-weight:800;cursor:pointer}
+    .toast-actions button:hover{border-color:var(--primary)}
+    .demo-caption{margin-top:17px;text-align:center;color:var(--muted);font-size:12px;line-height:1.55}
+    .history{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .history-item{padding:14px 16px;border:1px solid var(--border);border-radius:13px;background:var(--surface);font-size:12px;line-height:1.5;color:var(--muted)}
+    .history-item b{display:inline-block;color:var(--primary);margin-right:8px}
+    footer{border-top:1px solid var(--border);padding:30px 20px 44px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+    .live-toast{position:fixed;left:50%;bottom:22px;z-index:100;transform:translate(-50%,18px);opacity:0;visibility:hidden;max-width:min(92vw,480px);width:max-content;padding:12px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface-3);color:var(--text);box-shadow:0 16px 40px rgba(0,0,0,.32);font-size:12px;line-height:1.45;transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none}
+    .live-toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+    @media(max-width:850px){.grid,.project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:600px){
+      .theme-bar{top:9px;right:9px}.theme-bar button{padding:7px 8px;font-size:10px}
+      .hero{min-height:82vh;padding:92px 18px 56px}.orb{width:104px;height:104px;margin-bottom:23px}
+      main{padding:42px 15px 60px}.grid,.project-grid,.limits-grid,.toast-gallery,.history{grid-template-columns:1fr}
+      .card{padding:19px}.project-card{min-height:195px}.floating-link{right:12px;bottom:12px}.btn{padding:12px 15px}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+  </style>
 </head>
 <body class="true-black-theme">
-    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" style="display:none;">
-      <defs>
-        <filter id="gooey">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur" />
-          <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -9" result="gooey" />
-        </filter>
-      </defs>
-    </svg>
-    <div class="theme-bar" role="group" aria-label="Тема">
-        <button type="button" data-theme="light" onclick="setAboutTheme('light')">Светлая</button>
-        <button type="button" data-theme="dark" onclick="setAboutTheme('dark')">Тёмная</button>
-        <button type="button" data-theme="trueblack" class="active" onclick="setAboutTheme('trueblack')">True Black</button>
+  <div class="theme-bar" role="group" aria-label="Выбор темы">
+    <button type="button" data-theme="light" onclick="setAboutTheme('light')">Светлая</button>
+    <button type="button" data-theme="dark" onclick="setAboutTheme('dark')">Тёмная</button>
+    <button type="button" data-theme="trueblack" class="active" onclick="setAboutTheme('trueblack')">True Black</button>
+  </div>
+
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <div class="orb" aria-hidden="true"><div class="orb-core"><span class="ms">auto_awesome</span></div></div>
+      <div class="eyebrow"><span class="dot"></span> Следующее обновление · В разработке</div>
+      <h1>Core Node<br>2.6.2</h1>
+      <p class="hero-sub">Следующий этап развития Core Node: отдельный AI Agent, подключение инструментов, улучшенная мобильная работа и новые способы взаимодействия с ИИ.</p>
+      <div class="release-note"><span class="ms">event</span> Дата релиза: <b>пока не объявлена</b></div>
+      <div class="hero-actions">
+        <a class="btn primary" href="#whats-new"><span class="ms">auto_awesome</span> Что готовится</a>
+        <a class="btn ghost" href="#toast-preview"><span class="ms">notifications</span> Toast-примеры</a>
+        <a class="btn" href="./index.html"><span class="ms">open_in_new</span> Открыть Core Node 2.6.1</a>
+      </div>
     </div>
-    <a href="index.html" class="floating-try-btn" id="floatingTryBtn">Попробовать 2.6.1 ➔</a>
-    
-    <header class="hero-banner-v261" id="hero">
-        <div class="hero-blur-soft" aria-hidden="true"></div>
-        <div class="wave-stage">
-            <svg class="wave-svg" viewBox="0 0 200 200" aria-hidden="true">
-                <defs>
-                    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#7dd3fc"/>
-                        <stop offset="50%" stop-color="#a78bfa"/>
-                        <stop offset="100%" stop-color="#e8bbf1"/>
-                    </linearGradient>
-                </defs>
-                <circle class="wave-ring r3" cx="100" cy="100" r="88"/>
-                <circle class="wave-ring r2" cx="100" cy="100" r="72"/>
-                <circle class="wave-ring" cx="100" cy="100" r="56"/>
-            </svg>
-            <div class="wave-core">
-                <div class="lbl-top">Core Node</div>
-                <div class="lbl-ver">2.6.1</div>
-                <div class="lbl-date">20 ноября 2026</div>
-            </div>
-        </div>
-        <div class="hero-actions hero-actions-v261">
-            <a class="action-btn" id="mainActionBtn" href="./index.html">
-                <span class="material-symbols-rounded">rocket_launch</span>
-                Попробовать Core Node 2.6.1
-            </a>
-            <a class="action-btn ghost" href="https://oracle-ai-pro.github.io/oracle-notepad" target="_blank" rel="noopener">
-                <span class="material-symbols-rounded">code</span>
-                Попробовать Oracle Notepad
-            </a>
-            <a class="action-btn ghost" href="#whats-new-261">
-                <span class="material-symbols-rounded">auto_awesome</span>
-                Что нового в 2.6.1
-            </a>
-        </div>
-    </header>
+  </header>
 
-    <main class="main-container">
-        <div class="features-headline" id="whats-new-261">
-            <div class="section-label" style="justify-content:center;width:100%;">
-                <span class="material-symbols-rounded" style="font-size:16px;">new_releases</span>
-                Релиз 2.6.1 · 20 ноября 2026
-            </div>
-            <h2>Что нового в 2.6.1</h2>
-            <p>Оболочка PWA, локальные ответы, пустой чат, меню ⋮ и чистка слоёв.</p>
-        </div>
-        <div class="features-grid">
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">hourglass_top</span></div></div>
-                <div class="card-heading">Loading Performance</div>
-                <div class="card-text">Сплэш с иконкой Core Node и текстом Loading Performance на 2–5 с, затем интерфейс.</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">chat</span></div></div>
-                <div class="card-heading">Новый пустой чат</div>
-                <div class="card-text">Поле по центру; chrome: Новый чат · Скачать · Ultra · Временный. После сообщения — название и ⋮.</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">more_vert</span></div></div>
-                <div class="card-heading">Меню чата ⋮</div>
-                <div class="card-text">Поделиться (ссылка), Закрепить, Переименовать, Переместить в проект ▸, Защитить чат (BETA).</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">palette</span></div></div>
-                <div class="card-heading">Темы</div>
-                <div class="card-text">Системная / Светлая / Тёмная. Оттенки тёмной: #0f0f0f, #050505, #000000.</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">analytics</span></div></div>
-                <div class="card-heading">Лимиты BETA</div>
-                <div class="card-text">Окно 3–24 ч и неделя. Сброс только по таймеру. Правила по длине, поиску и коду.</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">install_desktop</span></div></div>
-                <div class="card-heading">PWA 2.6.3</div>
-                <div class="card-text">manifest + SW для GitHub Pages. В standalone плавнее анимации, без кнопки «Скачать».</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">offline_bolt</span></div></div>
-                <div class="card-heading">Локальная модель chat.json</div>
-                <div class="card-text">FAQ по приложению, учёбе и коду без API — особенно полезно офлайн.</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row"><div class="card-icon"><span class="material-symbols-rounded">cleaning_services</span></div></div>
-                <div class="card-heading">Чистка слоёв</div>
-                <div class="card-text">Без entry-toast и дублей меню. Единый showSection. Верхнее меню на 4 вкладки — отменено.</div>
-            </div>
-        </div>
+  <a class="btn primary floating-link" id="floatingLink" href="./index.html">Открыть Core Node <span class="ms">arrow_forward</span></a>
 
-        <div class="features-headline" id="whats-new-26">
-            <div class="section-label">
-                <span class="material-symbols-rounded" style="font-size:16px;">auto_awesome</span>
-                База 2.6 PRO
-            </div>
-            <h2>Как это выглядит</h2>
-            <p>Карточки с мини-превью интерфейса — в стиле ядра</p>
-        </div>
-        <div class="features-grid">
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">code_blocks</span></div>
-                </div>
-                <div class="card-heading">Markdown и окна кода</div>
-                <div class="card-text">
-                    Ответы ИИ с заголовками, списками, инлайн-кодом. Блоки JS / Python / HTML / CSS —
-                    с шапкой языка и кнопкой «Копировать».
-                </div>
-                <div class="preview-code">
-                    <div class="preview-code-bar">
-                        <span>JavaScript</span>
-                        <span style="opacity:.7;">Копировать</span>
-                    </div>
-                    <pre>function demo() {
-  return 'Core Node 2.6 PRO';
-}</pre>
-                </div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">auto_awesome</span></div>
-                </div>
-                <div class="card-heading">Сторонние API</div>
-                <div class="card-text">
-                    ChatGPT, Gemini, Claude, Grok. Gemini: Auth-ключи <b>AQ.</b> и legacy AIza.
-                    Ключ только в localStorage. Чип «API · ON» над полем ввода.
-                </div>
-                <div class="preview">
-                    <span class="preview-api-chip">
-                        <span class="material-symbols-rounded" style="font-size:14px;">auto_awesome</span>
-                        Gemini · ON
-                    </span>
-                </div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">error</span></div>
-                </div>
-                <div class="card-heading">Ошибка ключа → Повторить</div>
-                <div class="card-text">
-                    Неверный ключ не ломает чат: карточка ошибки и кнопка повтора запроса.
-                </div>
-                <div class="preview-error">
-                    <span class="material-symbols-rounded">error</span>
-                    <div>
-                        <div class="preview-error-title">Ошибка ключа / API</div>
-                        <div class="preview-error-text">Ключ отклонён: invalid API key</div>
-                        <span class="preview-retry">
-                            <span class="material-symbols-rounded" style="font-size:14px;">refresh</span>
-                            Повторить
-                        </span>
-                    </div>
-                </div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">progress_activity</span></div>
-                </div>
-                <div class="card-heading">Анимация думания</div>
-                <div class="card-text">
-                    Две орбитальные точки или обводка. Персонализация → Основные.
-                </div>
-                <div class="preview preview-think">
-                    <div class="think-mini"><span class="td"></span><span class="td"></span></div>
-                    Модель думает…
-                </div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">link</span></div>
-                </div>
-                <div class="card-heading">Публичные ссылки</div>
-                <div class="card-text">
-                    Список share-ссылок: перейти в чат, копировать, удалить. Удаление чата снимает и ссылку.
-                </div>
-                <div class="preview" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                    <span style="font-weight:600;font-size:12px;">Встреча · sh_abc</span>
-                    <span style="display:flex;gap:4px;color:var(--primary);">
-                        <span class="material-symbols-rounded" style="font-size:18px;">chat</span>
-                        <span class="material-symbols-rounded" style="font-size:18px;">content_copy</span>
-                        <span class="material-symbols-rounded" style="font-size:18px;">link_off</span>
-                    </span>
-                </div>
-            </div>
-            <div class="card">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">view_column</span></div>
-                </div>
-                <div class="card-heading">Split View</div>
-                <div class="card-text">
-                    Чат + История, Notepad, два чата, Side Notes. Тягаемая полоска, смена сторон.
-                </div>
-                <div class="preview-split">
-                    <div class="pane">Chat</div>
-                    <div class="resizer"></div>
-                    <div class="pane">Notepad</div>
-                </div>
-            </div>
-            <div class="card">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">contrast</span></div>
-                </div>
-                <div class="card-heading">Темы · True Black</div>
-                <div class="card-text">
-                    Светлая, тёмная и абсолютный чёрный. В True Black: #000 / #0a0a0a, спокойный primary.
-                </div>
-                <div class="preview-themes">
-                    <div class="theme-swatch swatch-light">Light</div>
-                    <div class="theme-swatch swatch-dark">Dark</div>
-                    <div class="theme-swatch swatch-black">True Black</div>
-                </div>
-            </div>
-            <div class="card">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">lock</span></div>
-                </div>
-                <div class="card-heading">Временный чат · PIN</div>
-                <div class="card-text">
-                    Ч/Б без записи в историю. PIN при входе, безопасный поиск, уведомления планов.
-                </div>
-                <div class="preview" style="font-weight:600;">Зашли случайно?</div>
-            </div>
+  <main>
+    <section id="whats-new">
+      <div class="section-head">
+        <div class="section-kicker"><span class="ms">rocket_launch</span> Планируемые новинки 2.6.2</div>
+        <h2>Больше возможностей для работы с ИИ</h2>
+        <p>Это предварительный обзор направления разработки. Состав и детали могут измениться до релиза.</p>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <div class="card-icon"><span class="ms">smart_toy</span></div>
+          <h3>AI Agent</h3>
+          <p>Отдельный чат агента для задач, с собственной историей, сообщениями о ходе работы и возможностью переименовать агента.</p>
+          <span class="status">Ключевое направление</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">extension</span></div>
+          <h3>Коннекторы и аддоны</h3>
+          <p>Подключение доступных приложений, коннекторов, навыков и плагинов. Агент сможет использовать только подключённые и разрешённые инструменты.</p>
+          <span class="status">Планируется</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">checklist</span></div>
+          <h3>Активные задачи</h3>
+          <p>Отдельный список выполняемых задач, понятные статусы, результаты и запросы на подтверждение действий пользователя.</p>
+          <span class="status">Планируется</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">smartphone</span></div>
+          <h3>Мобильный интерфейс</h3>
+          <p>Упрощённая навигация, более удобный чат, единый композер и аккуратное поведение при открытой клавиатуре.</p>
+          <span class="status">В планах 2.6.2</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">psychology</span></div>
+          <h3>Персональный Контекст</h3>
+          <p>Более удобная настройка персонального контекста и расширенной памяти, чтобы полезные сведения могли учитываться в новых чатах.</p>
+          <span class="status">Обсуждается</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">bedtime</span></div>
+          <h3>ИИ Сон</h3>
+          <p>Режим экономии фоновой активности: меньше лишних эффектов и проверок в периоды бездействия, без прерывания активных запросов.</p>
+          <span class="status">Планируется</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">dynamic_form</span></div>
+          <h3>AI Smart Forms</h3>
+          <p>Интерактивные формы прямо в ответах ИИ. Ответы отправляются в чат обычным сообщением, а форму можно пропустить и написать вручную.</p>
+          <span class="status consider">Концепция</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">folder_copy</span></div>
+          <h3>AI Smart Workspace</h3>
+          <p>Создание документов и других материалов с сохранением в Библиотеку и карточкой настоящего файла в ответе ИИ.</p>
+          <span class="status consider">Концепция</span>
+        </article>
+        <article class="card">
+          <div class="card-icon"><span class="ms">shield</span></div>
+          <h3>Безопасность и стабильность</h3>
+          <p>Проверка разрешений перед действиями агента, изоляция запросов, надёжная обработка ошибок и улучшение производительности.</p>
+          <span class="status">Постоянная работа</span>
+        </article>
+      </div>
+      <div class="note"><b>Важно:</b> AI Smart Forms и AI Smart Workspace пока являются обсуждаемыми концепциями. Их наличие в этом трейлере не означает, что реализация уже завершена или гарантированно войдёт в релиз.</div>
+    </section>
 
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">view_carousel</span></div>
-                </div>
-                <div class="card-heading">OOBE · первый запуск</div>
-                <div class="card-text">
-                    Один баннер вместо кучи модалок: новинки 14.10, «Вы хозяин функций»,
-                    Side Core Node, совместные чаты и проекты. Пропуск или «Далее».
-                </div>
-                <div class="preview" style="font-weight:600;">previewOnboarding()</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">search</span></div>
-                </div>
-                <div class="card-heading">Поиск в настройках</div>
-                <div class="card-text">
-                    Ищет по функциям: «Тема» → Персонализация, скролл к опции и тройная подсветка.
-                </div>
-                <div class="preview">Тема · PIN · Акцент · API</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">tune</span></div>
-                </div>
-                <div class="card-heading">Настройка бокового меню</div>
-                <div class="card-text">
-                    До 4 кнопок на выбор: Split, Планы, Карты, Навыки, Библиотека.
-                    Create a… и Настройка всегда на местах.
-                </div>
-                <div class="preview">Макс. 4 слота · кастомные галочки</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">password</span></div>
-                </div>
-                <div class="card-heading">PIN · резервная почта</div>
-                <div class="card-text">
-                    Смена только после текущего PIN. Удаление PIN, блокировка через 5 мин,
-                    скрытие содержимого чатов. Восстановление через confirm.html + резервный email.
-                </div>
-                <div class="preview">Забыл PIN → ссылка 30 мин</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">map</span></div>
-                </div>
-                <div class="card-heading">Карты · Leaflet + OSM</div>
-                <div class="card-text">
-                    Вкладка «Карты» на бесплатных тайлах. Поиск улиц, несколько совпадений.
-                </div>
-                <div class="preview">OpenStreetMap · Carto · Esri</div>
-            </div>
-            <div class="card new">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">folder_open</span></div>
-                </div>
-                <div class="card-heading">Архив «Все»</div>
-                <div class="card-text">
-                    Чаты, планы, истории, проекты и Notepad в одном меню с фильтрами,
-                    закреплением и ПКМ.
-                </div>
-                <div class="preview">Create a… · Chat · Project · History</div>
-            </div>
-        </div>
+    <section id="projects">
+      <div class="section-head">
+        <div class="section-kicker"><span class="ms">account_tree</span> Проекты и направления</div>
+        <h2>Не только одно обновление</h2>
+        <p>Некоторые идеи развиваются рядом с Core Node, но не обязательно поставляются внутри одного релиза.</p>
+      </div>
+      <div class="project-grid">
+        <article class="project-card">
+          <div class="project-type">Основное приложение</div>
+          <h3>Core Node</h3>
+          <p>Центральное AI-приложение: чат, AI Agent, API, инструменты, библиотека и управление задачами. Версия 2.6.2 продолжает развитие этого направления.</p>
+          <span class="status">2.6.2 · В разработке</span>
+        </article>
+        <article class="project-card">
+          <div class="project-type">Учебное направление</div>
+          <h3>«Учащиеся»</h3>
+          <p>Развитие учебного пространства вместо ограничения одной вкладкой Reader: работа с учебными материалами, источниками и помощью ИИ.</p>
+          <span class="status consider">Планирование</span>
+        </article>
+        <article class="project-card">
+          <div class="project-type">Отдельный репозиторий</div>
+          <h3>Core NodeBook</h3>
+          <p>Самостоятельный проект <b>core-nodebook</b>: блокноты и проекты, источники, заметки, AI Chat и Studio для создания учебных материалов.</p>
+          <span class="status consider">Отдельный проект</span>
+        </article>
+      </div>
+      <div class="note">Core NodeBook возник из обсуждения вкладки «Учащиеся» и развивается как самостоятельное приложение. Здесь он показан как связанный проект, а не как обещание включить весь NODEBOOK в состав Core Node 2.6.2.</div>
+    </section>
 
-
-        <!-- COMING SOON -->
-        <div class="soon-section-head" id="coming-soon">
-            <div class="section-label" style="justify-content:center;width:100%;">
-                <span class="material-symbols-rounded" style="font-size:16px;">schedule</span>
-                Roadmap · Скоро
-            </div>
-            <h2>Что готовим дальше</h2>
-            <p>Метка <b>Скоро</b> — функции в разработке. Не включены в текущий релиз 2.6 PRO.</p>
+    <section id="limits">
+      <div class="section-head">
+        <div class="section-kicker"><span class="ms">speed</span> Облегчённые лимиты · декабрь 2026</div>
+        <h2>Более мягкий расход</h2>
+        <p>Обновлённые ориентиры расхода внутреннего лимита Core Node. Значения приблизительные и зависят от типа и сложности запроса.</p>
+      </div>
+      <div class="limits-wrap">
+        <div class="limits-grid">
+          <div class="limit-row"><span class="ms">short_text</span><div><b>Короткие сообщения</b><span class="desc">До 50 символов — ≈0,2%. От 50 до 150 символов — ≈0,4%.</span></div></div>
+          <div class="limit-row"><span class="ms">article</span><div><b>Длинные сообщения</b><span class="desc">Длиннее 150 символов — расход может составлять до ≈3,5%.</span></div></div>
+          <div class="limit-row"><span class="ms">search</span><div><b>Поиск и паки</b><span class="desc">Около 2%; для неизвестной темы или более сложного поиска — около 4%.</span></div></div>
+          <div class="limit-row"><span class="ms">code</span><div><b>Код и сложные генерации</b><span class="desc">Ориентировочно 8–16% в зависимости от сложности.</span></div></div>
+          <div class="limit-row"><span class="ms">psychology</span><div><b>Think Deeper</b><span class="desc">Дополнительный расход — около 28%.</span></div></div>
+          <div class="limit-row"><span class="ms">attach_file</span><div><b>Вложения</b><span class="desc">Дополнительный расход — около 2%.</span></div></div>
+          <div class="limit-row"><span class="ms">auto_awesome</span><div><b>«Улучшить ответы ИИ»</b><span class="desc">Коэффициент расхода ×0,72 — экономия около 28%.</span></div></div>
+          <div class="limit-row"><span class="ms">restart_alt</span><div><b>Окно лимита</b><span class="desc">Сброс происходит автоматически в пределах окна 3–24 часа.</span></div></div>
         </div>
-        <div class="features-grid" style="margin-bottom:56px;">
-            <div class="card soon">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">edit_note</span></div>
-                </div>
-                <div class="card-heading">Режим Сценариста</div>
-                <div class="card-text">
-                    Новая вкладка: сохраняете сценарий в списке, справа — запрос (текст и/или файл),
-                    слева — желаемый ответ ИИ. Из чата: <b>+</b> → «Добавить сценарий».
-                    Работает, пока не нажмёте крестик у поля ввода.
-                </div>
-                <div class="preview preview-scenario">
-                    <div class="sc-col">
-                        <div class="sc-label">Ответ ИИ</div>
-                        <div class="sc-line"></div>
-                        <div class="sc-line w80"></div>
-                        <div class="sc-line w60"></div>
-                    </div>
-                    <div class="sc-col">
-                        <div class="sc-label">Right Q · запрос</div>
-                        <div class="sc-line w80"></div>
-                        <div class="sc-line w60"></div>
-                        <span class="sc-chip">
-                            <span class="material-symbols-rounded" style="font-size:12px;">attach_file</span>
-                            file.md
-                        </span>
-                    </div>
-                </div>
-            </div>
-            <!-- cancelled: 4-tab top nav — верхнее меню снято -->
-            </div>
-            <div class="card soon">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">terminal</span></div>
-                </div>
-                <div class="card-heading">Агент Oracle Notepad</div>
-                <div class="card-text">
-                    Умный <b>Builder AI</b>: и кодит, и общается. Связка с Notepad / MAP Studio —
-                    правки кода, миры и диалог в одном агенте.
-                </div>
-                <div class="preview preview-agent">
-                    <div class="preview-agent-avatar">
-                        <span class="material-symbols-rounded">psychology</span>
-                    </div>
-                    <div class="preview-agent-meta">
-                        <b>Oracle Notepad</b>
-                        Builder · code + chat
-                        <span style="color:var(--primary);font-weight:700;">Скоро в списке агентов</span>
-                    </div>
-                </div>
-            </div>
-            <div class="card soon">
-                <div class="card-top-row">
-                    <div class="card-icon"><span class="material-symbols-rounded">timer</span></div>
-                </div>
-                <div class="card-heading">Умные ограничения</div>
-                <div class="card-text">
-                    Вкладка в настройках: пауза от ИИ от <b>30 минут</b> — чтобы отвлечься.
-                    Рядом вкладка <b>Навыки</b>: действия, умения и быстрые сценарии системы.
-                </div>
-                <div class="preview preview-focus">
-                    <div class="ft">
-                        <span class="material-symbols-rounded">hourglass_top</span>
-                        Фокус · 30 мин без чата
-                    </div>
-                    <div class="ft muted">
-                        <span class="material-symbols-rounded">psychology_alt</span>
-                        Навыки · список действий
-                    </div>
-                </div>
-            </div>
-        </div>
+        <div class="limit-callout"><b>При 100%:</b> поле ввода скрывается до автоматического сброса текущего окна. <b>Ручной сброс лимитов невозможен.</b></div>
+        <div class="note">Эти проценты описывают внутреннюю систему лимитов Core Node, а не стоимость или квоту стороннего API. Gemini, OpenAI и другие провайдеры могут применять собственные ограничения и тарификацию отдельно.</div>
+      </div>
+    </section>
 
-        <!-- LIMITS VISUAL SECTION -->
-        <div class="promo-block" id="limits-visual">
-            <div class="badge">
-                <span class="material-symbols-rounded" style="font-size:14px;">analytics</span>
-                Лимиты · визуальные шкалы
-            </div>
-            <h3 style="font-size:22px;margin:0 0 8px;">Каждый вид лимита — своя шкала</h3>
-            <p style="color:var(--on-surface-variant);font-size:14px;line-height:1.55;margin:0 0 20px;">
-                В настройках и над полем ввода показываются <b>волнистые шкалы</b>: занято / свободно.
-                Примеры ниже — демонстрация состояний (не живые данные).
-            </p>
-            <div class="limits-showcase">
-                <!-- 3h window -->
-                <div class="limit-card">
-                    <div class="limit-card-head">
-                        <div class="limit-card-title">
-                            <span class="material-symbols-rounded">schedule</span>
-                            Окно 3–24 ч
-                        </div>
-                        <span class="limit-pct" id="demo-short-pct">28%</span>
-                    </div>
-                    <div class="limit-wave-track">
-                        <div class="limit-wave-fill ok" id="demo-short-fill" style="width:28%"></div>
-                    </div>
-                    <div class="limit-meta">
-                        <span>Сброс ~ каждые 3 ч<br><b>(до 24 ч при разгоне)</b></span>
-                        <span style="text-align:right">Текущее<br>использование</span>
-                    </div>
-                </div>
-                <!-- weekly -->
-                <div class="limit-card">
-                    <div class="limit-card-head">
-                        <div class="limit-card-title">
-                            <span class="material-symbols-rounded">date_range</span>
-                            Недельный лимит
-                        </div>
-                        <span class="limit-pct warn" id="demo-week-pct">62%</span>
-                    </div>
-                    <div class="limit-wave-track">
-                        <div class="limit-wave-fill warn" id="demo-week-fill" style="width:62%"></div>
-                    </div>
-                    <div class="limit-meta">
-                        <span>Сброс: <b>Пн · 00:30</b></span>
-                        <span style="text-align:right">Сумма<br>за неделю</span>
-                    </div>
-                </div>
-                <!-- attachments -->
-                <div class="limit-card">
-                    <div class="limit-card-head">
-                        <div class="limit-card-title">
-                            <span class="material-symbols-rounded">attach_file</span>
-                            Вложения · 1 ч
-                        </div>
-                        <span class="limit-pct" id="demo-attach-pct">40%</span>
-                    </div>
-                    <div class="limit-wave-track">
-                        <div class="limit-wave-fill" id="demo-attach-fill" style="width:40%"></div>
-                    </div>
-                    <div class="limit-meta">
-                        <span>При 100% кнопка<br><b>Прикрепить</b> скрыта</span>
-                        <span style="text-align:right">Файлы<br>и фото</span>
-                    </div>
-                </div>
-                <!-- blocked state -->
-                <div class="limit-card">
-                    <div class="limit-card-head">
-                        <div class="limit-card-title">
-                            <span class="material-symbols-rounded">block</span>
-                            Блок 100%
-                        </div>
-                        <span class="limit-pct full">100%</span>
-                    </div>
-                    <div class="limit-wave-track">
-                        <div class="limit-wave-fill full" style="width:100%"></div>
-                    </div>
-                    <div class="limit-meta">
-                        <span>Отправка недоступна<br>до <b>Завтра в 09:00</b></span>
-                        <span style="text-align:right">Баннер<br>над полем</span>
-                    </div>
-                </div>
-            </div>
+    <section id="toast-preview">
+      <div class="section-head">
+        <div class="section-kicker"><span class="ms">notifications_active</span> Toast UI · визуализация</div>
+        <h2>Как могут выглядеть уведомления</h2>
+        <p>Примеры внешнего вида Toast для анонсов, AI Agent, файлов, подтверждений и лимитов.</p>
+      </div>
+      <div class="toast-gallery">
+        <article class="toast-preview">
+          <div class="toast-symbol"><span class="ms">auto_awesome</span></div>
+          <div class="toast-content"><h3>Скоро: NODEBOOK Preview</h3><p>Новое пространство для проектов, источников, заметок и создания материалов с помощью ИИ.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Подробнее</button><button type="button" class="demo-toast-button">Позже</button></div></div>
+        </article>
+        <article class="toast-preview">
+          <div class="toast-symbol success"><span class="ms">task_alt</span></div>
+          <div class="toast-content"><h3>Задача завершена</h3><p>AI Agent закончил выполнение задачи. Результат готов к просмотру.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Открыть результат</button></div></div>
+        </article>
+        <article class="toast-preview">
+          <div class="toast-symbol warning"><span class="ms">pending_actions</span></div>
+          <div class="toast-content"><h3>Требуется подтверждение</h3><p>Перед продолжением AI Agent ожидает разрешение на действие.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Проверить задачу</button></div></div>
+        </article>
+        <article class="toast-preview">
+          <div class="toast-symbol success"><span class="ms">description</span></div>
+          <div class="toast-content"><h3>Workspace Ready</h3><p>Документ сохранён в Библиотеку и прикреплён к ответу ИИ.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Открыть файл</button></div></div>
+        </article>
+        <article class="toast-preview">
+          <div class="toast-symbol warning"><span class="ms">hourglass_top</span></div>
+          <div class="toast-content"><h3>Лимит использован</h3><p>Отправка временно недоступна. Дождитесь автоматического сброса окна.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Показать лимиты</button></div></div>
+        </article>
+        <article class="toast-preview">
+          <div class="toast-symbol error"><span class="ms">error</span></div>
+          <div class="toast-content"><h3>Не удалось выполнить действие</h3><p>Произошла ошибка. Состояние задачи и доступные действия будут показаны отдельно.</p><div class="toast-actions"><button type="button" class="demo-toast-button">Понятно</button></div></div>
+        </article>
+      </div>
+      <p class="demo-caption">Это макеты интерфейса, а не подключённые уведомления приложения. Все кнопки внутри примеров специально не выполняют действие: при нажатии появится Toast «Эта кнопка не работает здесь — это демонстрация».</p>
+    </section>
 
-            <div class="limit-card" style="margin-top:16px;">
-                <div class="limit-card-title" style="margin-bottom:10px;">
-                    <span class="material-symbols-rounded">layers</span>
-                    Расход по типу запроса
-                </div>
-                <div class="limit-tiers">
-                    <div class="tier-row">
-                        <span>≤ 50 символов</span>
-                        <span>≈ 0,5%</span>
-                        <div class="tier-bar"><i style="width:5%"></i></div>
-                    </div>
-                    <div class="tier-row">
-                        <span>50–150 символов</span>
-                        <span>≈ 1%</span>
-                        <div class="tier-bar"><i style="width:10%"></i></div>
-                    </div>
-                    <div class="tier-row">
-                        <span>Поиск · известное / неизвестное</span>
-                        <span>5% / 10%</span>
-                        <div class="tier-bar"><i style="width:35%"></i></div>
-                    </div>
-                    <div class="tier-row">
-                        <span>Код · игры · сложные генерации</span>
-                        <span>20–40%</span>
-                        <div class="tier-bar"><i style="width:55%"></i></div>
-                    </div>
-                    <div class="tier-row">
-                        <span>Вложение файла</span>
-                        <span>+5%</span>
-                        <div class="tier-bar"><i style="width:15%"></i></div>
-                    </div>
-                </div>
-                <div class="limit-note">
-                    <b>С 1 ноября</b> — уточнённое соглашение по процентам (уже анонсировано в приложении).
-                    Вручную сбросить лимиты <b>нельзя</b>. Внешний API (Gemini / OpenAI…) считает провайдер —
-                    встроенные шкалы Core Node остаются ориентиром для локального контура.
-                </div>
-            </div>
-        </div>
+    <section id="previous-release">
+      <div class="section-head">
+        <div class="section-kicker"><span class="ms">history</span> Предыдущая версия</div>
+        <h2>Core Node 2.6.1</h2>
+        <p>Релиз от 20 ноября 2026 года. История предыдущего обновления остаётся доступной.</p>
+      </div>
+      <div class="history">
+        <div class="history-item"><b>UI</b> Новый экран пустого чата, меню чата ⋮, темы и обновлённая навигация.</div>
+        <div class="history-item"><b>Performance</b> Loading Performance и работа над чистотой интерфейсных слоёв.</div>
+        <div class="history-item"><b>AI</b> Markdown, окна кода, просмотр изображений и анимация ожидания.</div>
+        <div class="history-item"><b>API</b> Подключение сторонних API, обработка ошибок и повтор запроса.</div>
+        <div class="history-item"><b>Limits</b> Визуальные шкалы использования и отдельные категории лимитов.</div>
+        <div class="history-item"><b>Tools</b> Split View, проекты, публичные ссылки, карты и единый архив.</div>
+        <div class="history-item"><b>Security</b> PIN, резервная почта и блокировка интерфейса.</div>
+        <div class="history-item"><b>PWA</b> Service Worker и улучшения установленной версии приложения.</div>
+      </div>
+    </section>
+  </main>
 
-        <div class="promo-block">
-            <div class="badge">
-                <span class="material-symbols-rounded" style="font-size:14px;">tune</span>
-                Пульт и настройки 2.6 PRO
-            </div>
-            <h3 style="font-size:22px;margin:0 0 8px;">Где что лежит</h3>
-            <p style="color:var(--on-surface-variant);font-size:14px;line-height:1.55;margin:0 0 8px;">
-                На телефонах настройки двухшаговые: список вкладок → экран с «←».
-            </p>
-            <div class="settings-guide-list">
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Персонализация</div>
-                        <div class="settings-item-desc">Навигация, темы, акцент, анимация думания, компакт.</div>
-                    </div>
-                    <div class="setting-badge-pill">Основные</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Сторонние API · НОВИНКА</div>
-                        <div class="settings-item-desc">Провайдер, ключ AQ./sk-, импорт контекста, ZIP до 2 ГБ.</div>
-                    </div>
-                    <div class="setting-badge-pill">auto_awesome</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Публичные ссылки</div>
-                        <div class="settings-item-desc">Копировать, открыть чат, удалить все.</div>
-                    </div>
-                    <div class="setting-badge-pill">link</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Лимиты</div>
-                        <div class="settings-item-desc">3 часа / неделя / вложения + визуальные шкалы.</div>
-                    </div>
-                    <div class="setting-badge-pill">analytics</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Сонный режим</div>
-                        <div class="settings-item-desc">Pillow, заставки, таймаут яркости.</div>
-                    </div>
-                    <div class="setting-badge-pill">bedtime</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Безопасность</div>
-                        <div class="settings-item-desc">PIN, резервная почта, блокировка 5 мин, скрытие чатов.</div>
-                    </div>
-                    <div class="setting-badge-pill">shield</div>
-                </div>
-                <div class="settings-item">
-                    <div>
-                        <div class="settings-item-title">Боковое меню · НОВИНКА</div>
-                        <div class="settings-item-desc">До 4 быстрых кнопок: Split, Планы, Карты, Навыки…</div>
-                    </div>
-                    <div class="setting-badge-pill">tune</div>
-                </div>
-            </div>
-            <div class="log-terminal">
-                &gt;_ CORE_NODE: v2.6.1 · RELEASE 2026-11-20<br>
-                &gt;_ MARKDOWN_ENGINE: ACTIVE · CODE_WINDOWS · IMAGE_VIEWER<br>
-                &gt;_ EXTERNAL_API: GEMINI AQ. | OPENAI | CLAUDE | GROK<br>
-                &gt;_ LIMITS: WAVE_BARS · 3H · WEEK · ATTACH · TIER_COSTS<br>
-                &gt;_ PUBLIC_LINKS · SPLIT_VIEW · NOTEPAD_PROJECTS<br>
-                &gt;_ THEME: TRUE_BLACK | LIGHT | DARK<br>
-                &gt;_ LOCAL_STORAGE_SYNC: oracle_* KEYS SHARED<br>
-                &gt;_ OOBE · SETTINGS_SEARCH · SIDEBAR_TUNE · PIN_RECOVERY<br>
-                &gt;_ MAPS: LEAFLET+OSM · ARCHIVE_ALL · TEMP_CHAT<br>
-                &gt;_ ROADMAP: SCENARIO · NOTEPAD_AGENT · FOCUS_30M · LOCAL_CHAT_JSON<br>
-                &gt;_ STATUS: ALL SYSTEMS OPERATIONAL
-            </div>
-        </div>
-        <div class="promo-block" style="margin-bottom:0;">
-            <div class="badge">Changelog 2.6.1 / 2.6 PRO</div>
-            <div class="changelog">
-                <div class="changelog-item"><span class="tag">2.6.1</span> Splash Loading Performance · empty-chat chrome · меню ⋮ чата</div>
-                <div class="changelog-item"><span class="tag">2.6.1</span> Темы System/Light/Dark + оттенки #0f/#05/#000 · лимиты BETA</div>
-                <div class="changelog-item"><span class="tag">2.6.1</span> PWA SW v2.6.3 · chat.json локальные FAQ · без entry-toast</div>
-                <div class="changelog-item"><span class="tag">UI</span> Матовые бабблы, glass-навигация, плавающий бар на телефонах</div>
-                <div class="changelog-item"><span class="tag">AI</span> Markdown, окна кода, просмотр фото, анимация думания</div>
-                <div class="changelog-item"><span class="tag">API</span> Сторонние ключи, Gemini AQ., ошибка + Повторить, чип статуса</div>
-                <div class="changelog-item"><span class="tag">Limits</span> Волнистые шкалы: 3–24 ч, неделя, вложения, тиры расхода</div>
-                <div class="changelog-item"><span class="tag">Share</span> Публичные ссылки, вкладка управления</div>
-                <div class="changelog-item"><span class="tag">Split</span> Notepad / два чата / Side Notes, проекты в боковом меню</div>
-                <div class="changelog-item"><span class="tag">Theme</span> True Black: #000 фон, спокойный primary</div>
-                <div class="changelog-item"><span class="tag">OOBE</span> Единый баннер первого запуска вместо стопки модалок</div>
-                <div class="changelog-item"><span class="tag">Security</span> PIN: смена/удаление, резервная почта, confirm.html, блокировка 5 мин</div>
-                <div class="changelog-item"><span class="tag">Settings</span> Поиск по функциям + вспышка опции · настройка сайдбара до 4 кнопок</div>
-                <div class="changelog-item"><span class="tag">Maps</span> Карты на Leaflet + OSM, мульти-поиск улиц</div>
-                <div class="changelog-item"><span class="tag">Archive</span> Единое меню «Все»: чаты, планы, истории, проекты</div>
-                <div class="changelog-item"><span class="tag">Soon</span> Сценарист · 4 вкладки · агент Notepad · умные ограничения / навыки</div>
-            </div>
-        </div>
-    </main>
-    <footer>
-        © 2026 Core Node · Oracle Intelligence · Prestige HQ. Релиз 2.6.1 — 20 ноября 2026.
-    </footer>
-    <script>
-        function setAboutTheme(mode) {
-            const b = document.body;
-            b.classList.remove('light-theme', 'true-black-theme');
-            if (mode === 'light') b.classList.add('light-theme');
-            else if (mode === 'trueblack') b.classList.add('true-black-theme');
-            document.querySelectorAll('.theme-bar button').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.theme === mode);
-            });
-            const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) {
-                meta.content = mode === 'light' ? '#f4f5fa' : mode === 'trueblack' ? '#000000' : '#0a0b10';
-            }
-            try { localStorage.setItem('oracle_about_theme', mode); } catch (e) {}
-        }
-        try {
-            const saved = localStorage.getItem('oracle_about_theme');
-            if (saved) setAboutTheme(saved);
-        } catch (e) {}
-        const mainBtn = document.getElementById('mainActionBtn');
-        const floatingBtn = document.getElementById('floatingTryBtn');
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                floatingBtn.classList.toggle('visible', !entry.isIntersecting);
-            });
-        }, { threshold: 0.1 });
-        if (mainBtn) observer.observe(mainBtn);
+  <footer>© 2026 Core Node · Oracle Intelligence · Prestige HQ<br>Core Node 2.6.2 — предварительный обзор. Дата релиза не объявлена.</footer>
+  <div class="live-toast" id="liveToast" role="status" aria-live="polite"></div>
 
-        // gentle demo pulse on limit bars (cosmetic)
-        (function demoLimits() {
-            const pairs = [
-                ['demo-short-fill', 'demo-short-pct', 28, 42],
-                ['demo-week-fill', 'demo-week-pct', 62, 68],
-                ['demo-attach-fill', 'demo-attach-pct', 40, 55]
-            ];
-            let t = 0;
-            setInterval(() => {
-                t++;
-                pairs.forEach(([fid, pid, a, b], i) => {
-                    const fill = document.getElementById(fid);
-                    const pct = document.getElementById(pid);
-                    if (!fill || !pct) return;
-                    const v = Math.round(a + (Math.sin(t / 8 + i) * 0.5 + 0.5) * (b - a));
-                    fill.style.width = v + '%';
-                    pct.textContent = v + '%';
-                });
-            }, 1200);
-        })();
-    </script>
+  <script>
+    function setAboutTheme(mode) {
+      const body = document.body;
+      body.classList.remove('light-theme', 'true-black-theme');
+      if (mode === 'light') body.classList.add('light-theme');
+      else if (mode === 'trueblack') body.classList.add('true-black-theme');
+      document.querySelectorAll('.theme-bar button').forEach((button) => {
+        button.classList.toggle('active', button.dataset.theme === mode);
+      });
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = mode === 'light' ? '#f4f6fb' : mode === 'trueblack' ? '#000000' : '#08090e';
+      try { localStorage.setItem('oracle_about_theme', mode); } catch (error) { /* storage may be unavailable */ }
+    }
+
+    let toastTimer = null;
+    function showDemoToast(message) {
+      const toast = document.getElementById('liveToast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.add('show');
+      if (toastTimer) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    try {
+      const savedTheme = localStorage.getItem('oracle_about_theme');
+      if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'trueblack') setAboutTheme(savedTheme);
+    } catch (error) { /* storage may be unavailable */ }
+
+    document.addEventListener('click', (event) => {
+      const demoButton = event.target.closest('.demo-toast-button');
+      if (!demoButton) return;
+      event.preventDefault();
+      showDemoToast('Эта кнопка не работает здесь — это демонстрация интерфейса.');
+    });
+
+    const floatingLink = document.getElementById('floatingLink');
+    const hero = document.querySelector('.hero');
+    if (floatingLink && hero && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => floatingLink.classList.toggle('show', !entry.isIntersecting));
+      }, { threshold: 0.08 });
+      observer.observe(hero);
+    }
+  </script>
 </body>
 </html>
